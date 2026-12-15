@@ -56,11 +56,8 @@ class Frame
     /**
      * Create a new frame instance.
      *
-     * @param  \Symfony\Component\ErrorHandler\Exception\FlattenException  $exception
      * @param  array<string, string>  $classMap
      * @param  array{file: string, line: int, class?: string, type?: string, function?: string, args?: array}  $frame
-     * @param  string  $basePath
-     * @param  \Illuminate\Foundation\Exceptions\Renderer\Frame|null  $previous
      */
     public function __construct(FlattenException $exception, array $classMap, array $frame, string $basePath, ?Frame $previous = null)
     {
@@ -101,6 +98,10 @@ class Frame
      */
     public function class()
     {
+        if (! empty($this->frame['class'])) {
+            return $this->frame['class'];
+        }
+
         $class = array_search((string) realpath($this->frame['file']), $this->classMap, true);
 
         return $class === false ? null : $class;
@@ -143,7 +144,7 @@ class Frame
      */
     public function operator()
     {
-        return $this->frame['type'];
+        return $this->frame['type'] ?? '';
     }
 
     /**
@@ -166,7 +167,7 @@ class Frame
      */
     public function args()
     {
-        if (! isset($this->frame['args']) || ! is_array($this->frame['args']) || count($this->frame['args']) === 0) {
+        if (! isset($this->frame['args']) || ! is_array($this->frame['args']) || $this->frame['args'] === []) {
             return [];
         }
 

@@ -41,7 +41,7 @@ class Application extends SymfonyApplication implements ApplicationContract
     /**
      * The output from the previous command.
      *
-     * @var \Symfony\Component\Console\Output\BufferedOutput
+     * @var \Symfony\Component\Console\Output\OutputInterface|null
      */
     protected $lastOutput;
 
@@ -55,15 +55,13 @@ class Application extends SymfonyApplication implements ApplicationContract
     /**
      * A map of command names to classes.
      *
-     * @var array
+     * @var array<string, \Illuminate\Console\Command|string>
      */
     protected $commandMap = [];
 
     /**
      * Create a new Artisan console application.
      *
-     * @param  \Illuminate\Contracts\Container\Container  $laravel
-     * @param  \Illuminate\Contracts\Events\Dispatcher  $events
      * @param  string  $version
      */
     public function __construct(Container $laravel, Dispatcher $events, $version)
@@ -148,7 +146,6 @@ class Application extends SymfonyApplication implements ApplicationContract
      * Run an Artisan console command by name.
      *
      * @param  \Symfony\Component\Console\Command\Command|string  $command
-     * @param  array  $parameters
      * @param  \Symfony\Component\Console\Output\OutputInterface|null  $outputBuffer
      * @return int
      *
@@ -172,7 +169,7 @@ class Application extends SymfonyApplication implements ApplicationContract
      *
      * @param  \Symfony\Component\Console\Command\Command|string  $command
      * @param  array  $parameters
-     * @return array
+     * @return array{0: string, 1: \Symfony\Component\Console\Input\ArrayInput|\Symfony\Component\Console\Input\StringInput}
      */
     protected function parseCommand($command, $parameters)
     {
@@ -180,7 +177,7 @@ class Application extends SymfonyApplication implements ApplicationContract
             $callingClass = true;
 
             if (is_object($command)) {
-                $command = get_class($command);
+                $command = $command::class;
             }
 
             $command = $this->laravel->make($command)->getName();
@@ -210,26 +207,11 @@ class Application extends SymfonyApplication implements ApplicationContract
     }
 
     /**
-     * Add an array of commands to the console.
-     *
-     * @param  array<int, \Symfony\Component\Console\Command\Command>  $commands
-     * @return void
-     */
-    #[\Override]
-    public function addCommands(array $commands): void
-    {
-        foreach ($commands as $command) {
-            $this->addCommand($command);
-        }
-    }
-
-    /**
-     * Add a command to the console.
+     * Alias for addCommand() since Symfony's add() method was deprecated.
      *
      * @param  \Symfony\Component\Console\Command\Command  $command
      * @return \Symfony\Component\Console\Command\Command|null
      */
-    #[\Override]
     public function add(SymfonyCommand $command): ?SymfonyCommand
     {
         return $this->addCommand($command);
@@ -253,16 +235,12 @@ class Application extends SymfonyApplication implements ApplicationContract
     /**
      * Add the command to the parent instance.
      *
-     * @param  \Symfony\Component\Console\Command\Command  $command
+     * @param  \Symfony\Component\Console\Command\Command|callable  $command
      * @return \Symfony\Component\Console\Command\Command
      */
-    protected function addToParent(SymfonyCommand $command)
+    protected function addToParent(SymfonyCommand|callable $command)
     {
-        if (method_exists(SymfonyApplication::class, 'addCommand')) {
-            return parent::addCommand($command);
-        }
-
-        return parent::add($command);
+        return parent::addCommand($command);
     }
 
     /**
@@ -288,10 +266,10 @@ class Application extends SymfonyApplication implements ApplicationContract
         }
 
         if ($command instanceof Command) {
-            return $this->add($command);
+            return $this->addCommand($command);
         }
 
-        return $this->add($this->laravel->make($command));
+        return $this->addCommand($this->laravel->make($command));
     }
 
     /**

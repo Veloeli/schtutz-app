@@ -10,6 +10,7 @@ use Illuminate\Console\View\Components\TwoColumnDetail;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\ConnectionResolverInterface as Resolver;
 use Illuminate\Database\Events\MigrationEnded;
+use Illuminate\Database\Events\MigrationFailed;
 use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Database\Events\MigrationSkipped;
 use Illuminate\Database\Events\MigrationsStarted;
@@ -18,16 +19,20 @@ use Illuminate\Database\Events\NoPendingMigrations;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Illuminate\Support\InteractsWithTime;
 use Illuminate\Support\Str;
 use ReflectionClass;
 use Symfony\Component\Console\Output\OutputInterface;
+use Throwable;
 
 class Migrator
 {
+    use InteractsWithTime;
+
     /**
      * The event dispatcher instance.
      *
-     * @var \Illuminate\Contracts\Events\Dispatcher
+     * @var \Illuminate\Contracts\Events\Dispatcher|null
      */
     protected $events;
 
@@ -55,14 +60,14 @@ class Migrator
     /**
      * The custom connection resolver callback.
      *
-     * @var \Closure|null
+     * @var (\Closure(\Illuminate\Database\ConnectionResolverInterface, ?string): \Illuminate\Database\Connection)|null
      */
     protected static $connectionResolverCallback;
 
     /**
      * The name of the default connection.
      *
-     * @var string
+     * @var string|null
      */
     protected $connection;
 
@@ -83,7 +88,7 @@ class Migrator
     /**
      * The output interface implementation.
      *
-     * @var \Symfony\Component\Console\Output\OutputInterface
+     * @var \Symfony\Component\Console\Output\OutputInterface|null
      */
     protected $output;
 
@@ -97,10 +102,7 @@ class Migrator
     /**
      * Create a new migrator instance.
      *
-     * @param  \Illuminate\Database\Migrations\MigrationRepositoryInterface  $repository
      * @param  \Illuminate\Database\ConnectionResolverInterface  $resolver
-     * @param  \Illuminate\Filesystem\Filesystem  $files
-     * @param  \Illuminate\Contracts\Events\Dispatcher|null  $dispatcher
      */
     public function __construct(
         MigrationRepositoryInterface $repository,
@@ -183,7 +185,7 @@ class Migrator
         // First we will just make sure that there are any migrations to run. If there
         // aren't, we will just make a note of it to the developer so they're aware
         // that all of the migrations have been run against this database system.
-        if (count($migrations) === 0) {
+        if ($migrations === []) {
             $this->fireMigrationEvent(new NoPendingMigrations('up'));
 
             $this->write(Info::class, 'Nothing to migrate');
@@ -250,7 +252,7 @@ class Migrator
 
             $this->write(Task::class, $name, fn () => MigrationResult::Skipped->value);
         } else {
-            $this->write(Task::class, $name, fn () => $this->runMigration($migration, 'up'));
+            $this->writeMigrationTask($name, fn () => $this->runMigration($migration, 'up', $name));
 
             // Once we have run a migrations class, we will log that it was run in this
             // repository so that we don't try to run it next time we do a migration
@@ -290,7 +292,7 @@ class Migrator
      * Get the migrations for a rollback operation.
      *
      * @param  array<string, mixed>  $options
-     * @return array
+     * @return object{id: int, migration: string, batch: int}[]
      */
     protected function getMigrationsForRollback(array $options)
     {
@@ -308,7 +310,6 @@ class Migrator
     /**
      * Rollback the given migrations.
      *
-     * @param  array  $migrations
      * @param  string[]|string  $paths
      * @param  array<string, mixed>  $options
      * @return string[]
@@ -362,7 +363,7 @@ class Migrator
         // the database back into its "empty" state ready for the migrations.
         $migrations = array_reverse($this->repository->getRan());
 
-        if (count($migrations) === 0) {
+        if ($migrations === []) {
             $this->write(Info::class, 'Nothing to rollback.');
 
             return [];
@@ -389,7 +390,7 @@ class Migrator
         $migrations = (new Collection($migrations))->map(fn ($m) => (object) ['migration' => $m])->all();
 
         return $this->rollbackMigrations(
-            $migrations, $paths, compact('pretend')
+            $migrations, $paths, ['pretend' => $pretend]
         );
     }
 
@@ -414,7 +415,7 @@ class Migrator
             return $this->pretendToRun($instance, 'down');
         }
 
-        $this->write(Task::class, $name, fn () => $this->runMigration($instance, 'down'));
+        $this->writeMigrationTask($name, fn () => $this->runMigration($instance, 'down', $name));
 
         // Once we have successfully run the migration "down" we will remove it from
         // the migration repository so it will be considered to have not been run
@@ -427,28 +428,39 @@ class Migrator
      *
      * @param  object  $migration
      * @param  string  $method
+     * @param  string|null  $name
      * @return void
      */
-    protected function runMigration($migration, $method)
+    protected function runMigration($migration, $method, $name = null)
     {
         $connection = $this->resolveConnection(
             $migration->getConnection()
         );
 
-        $callback = function () use ($connection, $migration, $method) {
+        $callback = function () use ($connection, $migration, $method, $name) {
             if (method_exists($migration, $method)) {
-                $this->fireMigrationEvent(new MigrationStarted($migration, $method));
+                $this->fireMigrationEvent(new MigrationStarted($migration, $method, $name));
+
+                $startedAt = microtime(true);
 
                 $this->runMethod($connection, $migration, $method);
 
-                $this->fireMigrationEvent(new MigrationEnded($migration, $method));
+                $duration = round((microtime(true) - $startedAt) * 1000, 2);
+
+                $this->fireMigrationEvent(new MigrationEnded($migration, $method, $name, $duration));
             }
         };
 
-        $this->getSchemaGrammar($connection)->supportsSchemaTransactions()
-            && $migration->withinTransaction
-                ? $connection->transaction($callback)
-                : $callback();
+        try {
+            $this->getSchemaGrammar($connection)->supportsSchemaTransactions()
+                && $migration->withinTransaction
+                    ? $connection->transaction($callback)
+                    : $callback();
+        } catch (Throwable $e) {
+            $this->fireMigrationEvent(new MigrationFailed($migration, $method, $name, $e));
+
+            throw $e;
+        }
     }
 
     /**
@@ -460,7 +472,7 @@ class Migrator
      */
     protected function pretendToRun($migration, $method)
     {
-        $name = get_class($migration);
+        $name = $migration::class;
 
         $reflectionClass = new ReflectionClass($migration);
 
@@ -512,7 +524,7 @@ class Migrator
         $previousConnection = $this->resolver->getDefaultConnection();
 
         try {
-            $this->resolver->setDefaultConnection($connection->getName());
+            $this->resolver->setDefaultConnection($connection->getNameWithReadWriteType());
 
             $migration->{$method}();
         } finally {
@@ -536,7 +548,6 @@ class Migrator
     /**
      * Resolve a migration instance from a migration path.
      *
-     * @param  string  $path
      * @return object
      */
     protected function resolvePath(string $path)
@@ -559,10 +570,20 @@ class Migrator
     }
 
     /**
-     * Generate a migration class name based on the migration file name.
+     * Determine if the migration at the given path should be skipped.
      *
-     * @param  string  $migrationName
-     * @return string
+     * @param  string  $path
+     * @return bool
+     */
+    public function shouldSkip($path)
+    {
+        $migration = $this->resolvePath($path);
+
+        return $migration instanceof Migration && ! $migration->shouldRun();
+    }
+
+    /**
+     * Generate a migration class name based on the migration file name.
      */
     protected function getMigrationClass(string $migrationName): string
     {
@@ -645,7 +666,7 @@ class Migrator
     /**
      * Get the default connection name.
      *
-     * @return string
+     * @return string|null
      */
     public function getConnection()
     {
@@ -655,36 +676,56 @@ class Migrator
     /**
      * Execute the given callback using the given connection as the default connection.
      *
+     * @template TReturn
+     *
      * @param  string  $name
-     * @param  callable  $callback
-     * @return mixed
+     * @param  (callable(): TReturn)  $callback
+     * @return TReturn
      */
     public function usingConnection($name, callable $callback)
     {
-        $previousConnection = $this->resolver->getDefaultConnection();
+        $previousConnection = $this->connection;
+        $previousDefaultConnection = $this->resolver->getDefaultConnection();
 
         $this->setConnection($name);
 
         try {
             return $callback();
         } finally {
-            $this->setConnection($previousConnection);
+            $this->repository->setSource($previousConnection);
+            $this->resolver->setDefaultConnection($previousDefaultConnection);
+
+            $this->connection = $previousConnection;
         }
     }
 
     /**
      * Set the default connection name.
      *
-     * @param  string  $name
+     * @param  string|null  $name
      * @return void
      */
     public function setConnection($name)
     {
-        if (! is_null($name)) {
-            $this->resolver->setDefaultConnection($name);
+        if (is_null($name)) {
+            $defaultName = $this->resolver->getDefaultConnection();
+            $directName = $this->directConnectionName($defaultName);
+
+            // Using "null" connection, default is "null", and no direct connection...
+            if ($directName === $defaultName) {
+                $this->repository->setSource(null);
+                $this->connection = null;
+
+                return;
+            }
+
+            $name = $directName;
+        } else {
+            $name = $this->directConnectionName($name);
         }
 
         $this->repository->setSource($name);
+        $this->resolver->setDefaultConnection($name);
 
         $this->connection = $name;
     }
@@ -692,7 +733,7 @@ class Migrator
     /**
      * Resolve the database connection instance.
      *
-     * @param  string  $connection
+     * @param  string|null  $connection
      * @return \Illuminate\Database\Connection
      */
     public function resolveConnection($connection)
@@ -704,14 +745,35 @@ class Migrator
                 $connection ?: $this->connection
             );
         } else {
-            return $this->resolver->connection($connection ?: $this->connection);
+            return $this->resolver->connection(
+                $this->directConnectionName($connection ?: $this->connection)
+            );
         }
+    }
+
+    /**
+     * Resolve the direct connection variant when one is configured.
+     *
+     * @param  string|null  $name
+     * @return string
+     */
+    protected function directConnectionName($name)
+    {
+        $name ??= $this->resolver->getDefaultConnection();
+
+        if (Str::endsWith($name, ['::read', '::write', '::direct'])) {
+            return $name;
+        }
+
+        return $this->resolver->connection($name)->hasDirectConnection()
+            ? $name.'::direct'
+            : $name;
     }
 
     /**
      * Set a connection resolver callback.
      *
-     * @param  \Closure  $callback
+     * @param  \Closure(\Illuminate\Database\ConnectionResolverInterface, ?string): \Illuminate\Database\Connection  $callback
      * @return void
      */
     public static function resolveConnectionsUsing(Closure $callback)
@@ -789,7 +851,6 @@ class Migrator
     /**
      * Set the output implementation that should be used by the console.
      *
-     * @param  \Symfony\Component\Console\Output\OutputInterface  $output
      * @return $this
      */
     public function setOutput(OutputInterface $output)
@@ -816,6 +877,37 @@ class Migrator
                     $argument();
                 }
             }
+        }
+    }
+
+    /**
+     * Write a migration task to the console's output, splitting it over two lines when verbose.
+     *
+     * @param  string  $name
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    protected function writeMigrationTask($name, Closure $task)
+    {
+        if (! $this->output?->isVerbose()) {
+            return $this->write(Task::class, $name, $task);
+        }
+
+        $this->write(TwoColumnDetail::class, $name, '<fg=yellow;options=bold>RUNNING</>');
+
+        $startTime = microtime(true);
+
+        $result = '<fg=red;options=bold>FAIL</>';
+
+        try {
+            $task();
+
+            $result = '<fg=green;options=bold>DONE</>';
+        } finally {
+            $runTime = $this->runTimeForHumans($startTime);
+
+            $this->write(TwoColumnDetail::class, $name, "<fg=gray>$runTime</> $result");
         }
     }
 

@@ -15,8 +15,6 @@ class QuestionHelper extends SymfonyQuestionHelper
 {
     /**
      * {@inheritdoc}
-     *
-     * @return void
      */
     #[\Override]
     protected function writePrompt(OutputInterface $output, Question $question): void
@@ -77,7 +75,7 @@ class QuestionHelper extends SymfonyQuestionHelper
      */
     protected function ensureEndsWithPunctuation($string)
     {
-        if (! (new Stringable($string))->endsWith(['?', ':', '!', '.'])) {
+        if ((new Stringable($string))->doesntEndWith(['?', ':', '!', '.'])) {
             return "$string:";
         }
 

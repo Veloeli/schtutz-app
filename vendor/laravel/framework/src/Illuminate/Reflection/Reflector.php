@@ -34,7 +34,7 @@ class Reflector
             return true;
         }
 
-        $class = is_object($var[0]) ? get_class($var[0]) : $var[0];
+        $class = is_object($var[0]) ? $var[0]::class : $var[0];
 
         $method = $var[1];
 
@@ -64,6 +64,7 @@ class Reflector
      *
      * @param  object|class-string  $objectOrClass
      * @param  class-string<TAttribute>  $attribute
+     * @param  bool  $ascend
      * @return TAttribute|null
      */
     public static function getClassAttribute($objectOrClass, $attribute, $ascend = false)
@@ -79,7 +80,10 @@ class Reflector
      *
      * @param  TTarget|class-string<TTarget>  $objectOrClass
      * @param  class-string<TAttribute>  $attribute
+     * @param  bool  $includeParents
      * @return ($includeParents is true ? Collection<class-string<contravariant TTarget>, Collection<int, TAttribute>> : Collection<int, TAttribute>)
+     *
+     * @throws \ReflectionException
      */
     public static function getClassAttributes($objectOrClass, $attribute, $includeParents = false)
     {
@@ -203,7 +207,7 @@ class Reflector
             $reflectionBackedEnum = new ReflectionEnum($backedEnumClass);
 
             return $reflectionBackedEnum->isBacked()
-                && $reflectionBackedEnum->getBackingType()->getName() == 'string';
+                && $reflectionBackedEnum->getBackingType()->getName() === 'string';
         }
 
         return false;

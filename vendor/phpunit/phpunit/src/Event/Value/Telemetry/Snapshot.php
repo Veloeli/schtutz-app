@@ -13,6 +13,8 @@ namespace PHPUnit\Event\Telemetry;
  * @immutable
  *
  * @no-named-arguments Parameter names are not covered by the backward compatibility promise for PHPUnit
+ *
+ * @internal This class is not covered by the backward compatibility promise for PHPUnit
  */
 final readonly class Snapshot
 {
@@ -21,6 +23,9 @@ final readonly class Snapshot
     private MemoryUsage $peakMemoryUsage;
     private GarbageCollectorStatus $garbageCollectorStatus;
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public function __construct(HRTime $time, MemoryUsage $memoryUsage, MemoryUsage $peakMemoryUsage, GarbageCollectorStatus $garbageCollectorStatus)
     {
         $this->time                   = $time;

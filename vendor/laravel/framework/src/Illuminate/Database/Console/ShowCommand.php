@@ -4,6 +4,7 @@ namespace Illuminate\Database\Console;
 
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\ConnectionResolverInterface;
+use Illuminate\Database\Console\Concerns\InteractsWithPooledConnections;
 use Illuminate\Database\Schema\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -13,6 +14,8 @@ use Symfony\Component\Console\Attribute\AsCommand;
 #[AsCommand(name: 'db:show')]
 class ShowCommand extends DatabaseInspectionCommand
 {
+    use InteractsWithPooledConnections;
+
     /**
      * The name and signature of the console command.
      *
@@ -34,12 +37,11 @@ class ShowCommand extends DatabaseInspectionCommand
     /**
      * Execute the console command.
      *
-     * @param  \Illuminate\Database\ConnectionResolverInterface  $connections
      * @return int
      */
     public function handle(ConnectionResolverInterface $connections)
     {
-        $connection = $connections->connection($database = $this->input->getOption('database'));
+        $connection = $this->resolveDirectConnectionIfPossible($connections, $database = $this->input->getOption('database'));
 
         $schema = $connection->getSchemaBuilder();
 
@@ -64,14 +66,12 @@ class ShowCommand extends DatabaseInspectionCommand
 
         $this->display($data);
 
-        return 0;
+        return self::SUCCESS;
     }
 
     /**
      * Get information regarding the tables within the database.
      *
-     * @param  \Illuminate\Database\ConnectionInterface  $connection
-     * @param  \Illuminate\Database\Schema\Builder  $schema
      * @return \Illuminate\Support\Collection
      */
     protected function tables(ConnectionInterface $connection, Builder $schema)
@@ -93,8 +93,6 @@ class ShowCommand extends DatabaseInspectionCommand
     /**
      * Get information regarding the views within the database.
      *
-     * @param  \Illuminate\Database\ConnectionInterface  $connection
-     * @param  \Illuminate\Database\Schema\Builder  $schema
      * @return \Illuminate\Support\Collection
      */
     protected function views(ConnectionInterface $connection, Builder $schema)
@@ -110,8 +108,6 @@ class ShowCommand extends DatabaseInspectionCommand
     /**
      * Get information regarding the user-defined types within the database.
      *
-     * @param  \Illuminate\Database\ConnectionInterface  $connection
-     * @param  \Illuminate\Database\Schema\Builder  $schema
      * @return \Illuminate\Support\Collection
      */
     protected function types(ConnectionInterface $connection, Builder $schema)
@@ -128,7 +124,6 @@ class ShowCommand extends DatabaseInspectionCommand
     /**
      * Render the database information.
      *
-     * @param  array  $data
      * @return void
      */
     protected function display(array $data)
@@ -139,7 +134,6 @@ class ShowCommand extends DatabaseInspectionCommand
     /**
      * Render the database information as JSON.
      *
-     * @param  array  $data
      * @return void
      */
     protected function displayJson(array $data)
@@ -150,7 +144,6 @@ class ShowCommand extends DatabaseInspectionCommand
     /**
      * Render the database information formatted for the CLI.
      *
-     * @param  array  $data
      * @return void
      */
     protected function displayForCli(array $data)

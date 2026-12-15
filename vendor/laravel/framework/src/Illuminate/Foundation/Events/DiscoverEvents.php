@@ -2,6 +2,7 @@
 
 namespace Illuminate\Foundation\Events;
 
+use Illuminate\Contracts\Events\ShouldBeDiscovered;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Reflector;
@@ -42,9 +43,7 @@ class DiscoverEvents
 
         foreach ($listeners as $listener => $events) {
             foreach ($events as $event) {
-                if (! isset($discoveredEvents[$event])) {
-                    $discoveredEvents[$event] = [];
-                }
+                $discoveredEvents[$event] ??= [];
 
                 $discoveredEvents[$event][] = $listener;
             }
@@ -77,6 +76,11 @@ class DiscoverEvents
                 continue;
             }
 
+            if ($listener->implementsInterface(ShouldBeDiscovered::class) &&
+                $listener->getName()::shouldBeDiscovered() === false) {
+                continue;
+            }
+
             foreach ($listener->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
                 if ((! Str::is('handle*', $method->name) && ! Str::is('__invoke', $method->name)) ||
                     ! isset($method->getParameters()[0])) {
@@ -94,7 +98,6 @@ class DiscoverEvents
     /**
      * Extract the class name from the given file path.
      *
-     * @param  \SplFileInfo  $file
      * @param  string  $basePath
      * @return class-string
      */

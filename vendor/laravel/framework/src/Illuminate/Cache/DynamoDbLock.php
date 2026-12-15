@@ -14,7 +14,6 @@ class DynamoDbLock extends Lock
     /**
      * Create a new lock instance.
      *
-     * @param  \Illuminate\Cache\DynamoDbStore  $dynamo
      * @param  string  $name
      * @param  int  $seconds
      * @param  string|null  $owner
@@ -38,6 +37,23 @@ class DynamoDbLock extends Lock
         }
 
         return $this->dynamo->add($this->name, $this->owner, 86400);
+    }
+
+    /**
+     * Attempt to refresh the lock for the given number of seconds.
+     *
+     * @param  int|null  $seconds
+     * @return bool
+     */
+    public function refresh($seconds = null)
+    {
+        $seconds ??= $this->seconds;
+
+        if ($seconds <= 0) {
+            $seconds = 86400;
+        }
+
+        return $this->dynamo->refreshIfOwned($this->name, $this->owner, $seconds);
     }
 
     /**

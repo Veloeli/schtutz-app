@@ -18,7 +18,7 @@ use IteratorAggregate;
  *
  * @immutable
  *
- * @template-implements IteratorAggregate<int, TestSuite>
+ * @template-implements IteratorAggregate<non-negative-int, TestSuite>
  */
 final readonly class TestSuiteCollection implements Countable, IteratorAggregate
 {
@@ -29,6 +29,8 @@ final readonly class TestSuiteCollection implements Countable, IteratorAggregate
 
     /**
      * @param list<TestSuite> $testSuites
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function fromArray(array $testSuites): self
     {

@@ -62,7 +62,6 @@ class ValidationException extends Exception
     /**
      * Create a new validation exception from a plain array of messages.
      *
-     * @param  array  $messages
      * @return static
      */
     public static function withMessages(array $messages)
@@ -95,7 +94,7 @@ class ValidationException extends Exception
         if ($count = count($messages)) {
             $pluralized = $count === 1 ? 'error' : 'errors';
 
-            $message .= ' '.$validator->getTranslator()->choice("(and :count more $pluralized)", $count, compact('count'));
+            $message .= ' '.$validator->getTranslator()->choice("(and :count more $pluralized)", $count, ['count' => $count]);
         }
 
         return $message;

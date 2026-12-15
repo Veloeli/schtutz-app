@@ -18,7 +18,7 @@ use IteratorAggregate;
  *
  * @immutable
  *
- * @template-implements IteratorAggregate<int, File>
+ * @template-implements IteratorAggregate<non-negative-int, File>
  */
 final readonly class FileCollection implements Countable, IteratorAggregate
 {
@@ -29,6 +29,8 @@ final readonly class FileCollection implements Countable, IteratorAggregate
 
     /**
      * @param list<File> $files
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function fromArray(array $files): self
     {
@@ -55,7 +57,7 @@ final readonly class FileCollection implements Countable, IteratorAggregate
 
     public function notEmpty(): bool
     {
-        return !empty($this->files);
+        return $this->files !== [];
     }
 
     public function getIterator(): FileCollectionIterator

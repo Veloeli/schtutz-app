@@ -15,7 +15,6 @@ trait ReflectsClosures
     /**
      * Get the class name of the first parameter of the given Closure.
      *
-     * @param  \Closure  $closure
      * @return string
      *
      * @throws \ReflectionException
@@ -39,7 +38,6 @@ trait ReflectsClosures
     /**
      * Get the class names of the first parameter of the given Closure, including union types.
      *
-     * @param  \Closure  $closure
      * @return array
      *
      * @throws \ReflectionException
@@ -57,25 +55,24 @@ trait ReflectsClosures
 
                 return [$parameter->getName() => Reflector::getParameterClassNames($parameter)];
             })
-            ->filter()
-            ->values()
             ->all();
 
         if (empty($types)) {
             throw new RuntimeException('The given Closure has no parameters.');
         }
 
-        if (isset($types[0]) && empty($types[0])) {
+        $first = array_values($types)[0];
+
+        if (empty($first)) {
             throw new RuntimeException('The first parameter of the given Closure is missing a type hint.');
         }
 
-        return $types[0];
+        return $first;
     }
 
     /**
      * Get the class names / types of the parameters of the given Closure.
      *
-     * @param  \Closure  $closure
      * @return array
      *
      * @throws \ReflectionException
@@ -98,7 +95,6 @@ trait ReflectsClosures
     /**
      * Get the class names / types of the return type of the given Closure.
      *
-     * @param  \Closure  $closure
      * @return list<class-string>
      *
      * @throws \ReflectionException
@@ -117,8 +113,7 @@ trait ReflectsClosures
             : [$reflection->getReturnType()];
 
         return (new Collection($types))
-            ->reject(fn ($type) => $type->isBuiltin())
-            ->reject(fn ($type) => in_array($type->getName(), ['static', 'self']))
+            ->reject(fn ($type) => $type->isBuiltin() || in_array($type->getName(), ['static', 'self']))
             ->map(fn ($type) => $type->getName())
             ->values()
             ->all();

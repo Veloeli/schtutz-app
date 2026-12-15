@@ -380,7 +380,7 @@ class Repository
      */
     public function pop($key)
     {
-        if (! $this->isStackable($key) || ! count($this->data[$key])) {
+        if (! $this->isStackable($key) || empty($this->data[$key])) {
             throw new RuntimeException("Unable to pop value from context stack for key [{$key}].");
         }
 
@@ -420,7 +420,7 @@ class Repository
      */
     public function popHidden($key)
     {
-        if (! $this->isHiddenStackable($key) || ! count($this->hidden[$key])) {
+        if (! $this->isHiddenStackable($key) || empty($this->hidden[$key])) {
             throw new RuntimeException("Unable to pop value from hidden context stack for key [{$key}].");
         }
 
@@ -430,8 +430,6 @@ class Repository
     /**
      * Increment a context counter.
      *
-     * @param  string  $key
-     * @param  int  $amount
      * @return $this
      */
     public function increment(string $key, int $amount = 1)
@@ -447,8 +445,6 @@ class Repository
     /**
      * Decrement a context counter.
      *
-     * @param  string  $key
-     * @param  int  $amount
      * @return $this
      */
     public function decrement(string $key, int $amount = 1)
@@ -458,11 +454,6 @@ class Repository
 
     /**
      * Determine if the given value is in the given stack.
-     *
-     * @param  string  $key
-     * @param  mixed  $value
-     * @param  bool  $strict
-     * @return bool
      *
      * @throws \RuntimeException
      */
@@ -485,11 +476,6 @@ class Repository
 
     /**
      * Determine if the given value is in the given hidden stack.
-     *
-     * @param  string  $key
-     * @param  mixed  $value
-     * @param  bool  $strict
-     * @return bool
      *
      * @throws \RuntimeException
      */
@@ -580,7 +566,7 @@ class Repository
     /**
      * Execute the given callback when context is about to be dehydrated.
      *
-     * @param  callable  $callback
+     * @param  (callable(static): void)  $callback
      * @return $this
      */
     public function dehydrating($callback)
@@ -593,7 +579,7 @@ class Repository
     /**
      * Execute the given callback when context has been hydrated.
      *
-     * @param  callable  $callback
+     * @param  (callable(static): void)  $callback
      * @return $this
      */
     public function hydrated($callback)
@@ -607,7 +593,7 @@ class Repository
      * Handle unserialize exceptions using the given callback.
      *
      * @param  callable|null  $callback
-     * @return static
+     * @return $this
      */
     public function handleUnserializeExceptionsUsing($callback)
     {

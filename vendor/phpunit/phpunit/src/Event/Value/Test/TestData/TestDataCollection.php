@@ -14,7 +14,7 @@ use Countable;
 use IteratorAggregate;
 
 /**
- * @template-implements IteratorAggregate<int, TestData>
+ * @template-implements IteratorAggregate<non-negative-int, TestData>
  *
  * @no-named-arguments Parameter names are not covered by the backward compatibility promise for PHPUnit
  */
@@ -28,6 +28,8 @@ final readonly class TestDataCollection implements Countable, IteratorAggregate
 
     /**
      * @param list<TestData> $data
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function fromArray(array $data): self
     {

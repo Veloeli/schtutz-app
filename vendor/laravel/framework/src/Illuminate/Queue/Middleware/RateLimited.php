@@ -42,7 +42,7 @@ class RateLimited
     /**
      * Create a new middleware instance.
      *
-     * @param  \BackedEnum|\UnitEnum|string  $limiterName
+     * @param  \UnitEnum|string  $limiterName
      */
     public function __construct($limiterName)
     {
@@ -88,7 +88,6 @@ class RateLimited
      *
      * @param  mixed  $job
      * @param  callable  $next
-     * @param  array  $limits
      * @return mixed
      */
     protected function handleJob($job, $next, array $limits)
@@ -99,7 +98,9 @@ class RateLimited
                     ? $job->release($this->releaseAfter ?: $this->getTimeUntilNextRetry($limit->key))
                     : false;
             }
+        }
 
+        foreach ($limits as $limit) {
             $this->limiter->hit($limit->key, $limit->decaySeconds);
         }
 
@@ -151,6 +152,7 @@ class RateLimited
     {
         return [
             'limiterName',
+            'releaseAfter',
             'shouldRelease',
         ];
     }

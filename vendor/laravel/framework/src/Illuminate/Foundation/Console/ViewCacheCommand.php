@@ -29,7 +29,7 @@ class ViewCacheCommand extends Command
     /**
      * Execute the console command.
      *
-     * @return mixed
+     * @return void
      */
     public function handle()
     {
@@ -51,7 +51,6 @@ class ViewCacheCommand extends Command
     /**
      * Compile the given view files.
      *
-     * @param  \Illuminate\Support\Collection  $views
      * @return void
      */
     protected function compileViews(Collection $views)
@@ -72,7 +71,6 @@ class ViewCacheCommand extends Command
     /**
      * Get the Blade files in the given path.
      *
-     * @param  array  $paths
      * @return \Illuminate\Support\Collection
      */
     protected function bladeFilesIn(array $paths)
@@ -101,8 +99,12 @@ class ViewCacheCommand extends Command
     {
         $finder = $this->laravel['view']->getFinder();
 
-        return (new Collection($finder->getPaths()))->merge(
+        $paths = (new Collection($finder->getPaths()))->merge(
             (new Collection($finder->getHints()))->flatten()
-        );
+        )->unique();
+
+        return $paths->reject(fn ($path) => $paths->contains(function ($existing) use ($path) {
+            return $existing !== $path && str_starts_with(realpath($path) ?: $path, realpath($existing) ?: $existing);
+        }))->values();
     }
 }

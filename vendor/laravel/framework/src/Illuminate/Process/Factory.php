@@ -45,17 +45,14 @@ class Factory
     /**
      * Create a new fake process response for testing purposes.
      *
-     * @param  array|string  $output
-     * @param  array|string  $errorOutput
-     * @param  int  $exitCode
      * @return \Illuminate\Process\FakeProcessResult
      */
     public function result(array|string $output = '', array|string $errorOutput = '', int $exitCode = 0)
     {
         return new FakeProcessResult(
+            exitCode: $exitCode,
             output: $output,
             errorOutput: $errorOutput,
-            exitCode: $exitCode,
         );
     }
 
@@ -72,7 +69,6 @@ class Factory
     /**
      * Begin describing a fake process sequence.
      *
-     * @param  array  $processes
      * @return \Illuminate\Process\FakeProcessSequence
      */
     public function sequence(array $processes = [])
@@ -83,7 +79,6 @@ class Factory
     /**
      * Indicate that the process factory should fake processes.
      *
-     * @param  \Closure|array|null  $callback
      * @return $this
      */
     public function fake(Closure|array|null $callback = null)
@@ -124,7 +119,6 @@ class Factory
     /**
      * Record the given process if processes should be recorded.
      *
-     * @param  \Illuminate\Process\PendingProcess  $process
      * @param  \Illuminate\Contracts\Process\ProcessResult  $result
      * @return $this
      */
@@ -140,7 +134,6 @@ class Factory
     /**
      * Record the given process.
      *
-     * @param  \Illuminate\Process\PendingProcess  $process
      * @param  \Illuminate\Contracts\Process\ProcessResult  $result
      * @return $this
      */
@@ -154,7 +147,6 @@ class Factory
     /**
      * Indicate that an exception should be thrown if any process is not faked.
      *
-     * @param  bool  $prevent
      * @return $this
      */
     public function preventStrayProcesses(bool $prevent = true)
@@ -177,17 +169,17 @@ class Factory
     /**
      * Assert that a process was recorded matching a given truth test.
      *
-     * @param  \Closure|string  $callback
+     * @param  \Closure|array<array-key, string>|string  $callback
      * @return $this
      */
-    public function assertRan(Closure|string $callback)
+    public function assertRan(Closure|array|string $callback)
     {
-        $callback = is_string($callback) ? fn ($process) => $process->command === $callback : $callback;
+        $callback = $callback instanceof Closure ? $callback : fn ($process) => $process->command === $callback;
 
         PHPUnit::assertTrue(
-            (new Collection($this->recorded))->filter(function ($pair) use ($callback) {
+            (new Collection($this->recorded))->contains(function ($pair) use ($callback) {
                 return $callback($pair[0], $pair[1]);
-            })->count() > 0,
+            }),
             'An expected process was not invoked.'
         );
 
@@ -197,13 +189,12 @@ class Factory
     /**
      * Assert that a process was recorded a given number of times matching a given truth test.
      *
-     * @param  \Closure|string  $callback
-     * @param  int  $times
+     * @param  \Closure|array<array-key, string>|string  $callback
      * @return $this
      */
-    public function assertRanTimes(Closure|string $callback, int $times = 1)
+    public function assertRanTimes(Closure|array|string $callback, int $times = 1)
     {
-        $callback = is_string($callback) ? fn ($process) => $process->command === $callback : $callback;
+        $callback = $callback instanceof Closure ? $callback : fn ($process) => $process->command === $callback;
 
         $count = (new Collection($this->recorded))
             ->filter(fn ($pair) => $callback($pair[0], $pair[1]))
@@ -218,19 +209,55 @@ class Factory
     }
 
     /**
-     * Assert that a process was not recorded matching a given truth test.
+     * Assert that the given processes were run in the given order.
      *
-     * @param  \Closure|string  $callback
+     * @param  list<\Closure|array<array-key, string>|string>  $callbacks
      * @return $this
      */
-    public function assertNotRan(Closure|string $callback)
+    public function assertRanInOrder(array $callbacks)
     {
-        $callback = is_string($callback) ? fn ($process) => $process->command === $callback : $callback;
+        $this->assertRanCount(count($callbacks));
+
+        foreach ($callbacks as $index => $callback) {
+            $callback = $callback instanceof Closure
+                ? $callback
+                : fn ($process) => $process->command === $callback;
+
+            PHPUnit::assertTrue(
+                $callback($this->recorded[$index][0], $this->recorded[$index][1]),
+                'An expected process (#'.($index + 1).') was not invoked.'
+            );
+        }
+
+        return $this;
+    }
+
+    /**
+     * Assert how many processes have been recorded.
+     *
+     * @return $this
+     */
+    protected function assertRanCount(int $count)
+    {
+        PHPUnit::assertCount($count, $this->recorded);
+
+        return $this;
+    }
+
+    /**
+     * Assert that a process was not recorded matching a given truth test.
+     *
+     * @param  \Closure|array<array-key, string>|string  $callback
+     * @return $this
+     */
+    public function assertNotRan(Closure|array|string $callback)
+    {
+        $callback = $callback instanceof Closure ? $callback : fn ($process) => $process->command === $callback;
 
         PHPUnit::assertTrue(
-            (new Collection($this->recorded))->filter(function ($pair) use ($callback) {
+            (new Collection($this->recorded))->doesntContain(function ($pair) use ($callback) {
                 return $callback($pair[0], $pair[1]);
-            })->count() === 0,
+            }),
             'An unexpected process was invoked.'
         );
 
@@ -240,10 +267,10 @@ class Factory
     /**
      * Assert that a process was not recorded matching a given truth test.
      *
-     * @param  \Closure|string  $callback
+     * @param  \Closure|array<array-key, string>|string  $callback
      * @return $this
      */
-    public function assertDidntRun(Closure|string $callback)
+    public function assertDidntRun(Closure|array|string $callback)
     {
         return $this->assertNotRan($callback);
     }
@@ -266,7 +293,6 @@ class Factory
     /**
      * Start defining a pool of processes.
      *
-     * @param  callable  $callback
      * @return \Illuminate\Process\Pool
      */
     public function pool(callable $callback)
@@ -277,7 +303,6 @@ class Factory
     /**
      * Start defining a series of piped processes.
      *
-     * @param  callable|array  $callback
      * @return \Illuminate\Contracts\Process\ProcessResult
      */
     public function pipe(callable|array $callback, ?callable $output = null)
@@ -292,8 +317,6 @@ class Factory
     /**
      * Run a pool of processes and wait for them to finish executing.
      *
-     * @param  callable  $callback
-     * @param  callable|null  $output
      * @return \Illuminate\Process\ProcessPoolResults
      */
     public function concurrently(callable $callback, ?callable $output = null)

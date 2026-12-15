@@ -42,7 +42,7 @@ abstract class Broadcaster implements BroadcasterContract
     /**
      * The binding registrar instance.
      *
-     * @var \Illuminate\Contracts\Routing\BindingRegistrar
+     * @var \Illuminate\Contracts\Routing\BindingRegistrar|null
      */
     protected $bindingRegistrar;
 
@@ -66,7 +66,6 @@ abstract class Broadcaster implements BroadcasterContract
      *
      * See: https://pusher.com/docs/channels/library_auth_reference/auth-signatures/#user-authentication.
      *
-     * @param  \Closure  $callback
      * @return void
      */
     public function resolveAuthenticatedUserUsing(Closure $callback)
@@ -280,7 +279,6 @@ abstract class Broadcaster implements BroadcasterContract
     /**
      * Format the channel array into an array of strings.
      *
-     * @param  array  $channels
      * @return array
      */
     protected function formatChannels(array $channels)
@@ -293,7 +291,7 @@ abstract class Broadcaster implements BroadcasterContract
     /**
      * Get the model binding registrar instance.
      *
-     * @return \Illuminate\Contracts\Routing\BindingRegistrar
+     * @return \Illuminate\Contracts\Routing\BindingRegistrar|null
      */
     protected function binder()
     {

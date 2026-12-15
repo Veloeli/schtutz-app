@@ -14,7 +14,6 @@ trait TransformsToResource
      * Create a new resource object for the given resource.
      *
      * @param  class-string<\Illuminate\Http\Resources\Json\JsonResource>|null  $resourceClass
-     * @return \Illuminate\Http\Resources\Json\JsonResource
      */
     public function toResource(?string $resourceClass = null): JsonResource
     {
@@ -28,7 +27,7 @@ trait TransformsToResource
     /**
      * Guess the resource class for the model.
      *
-     * @return \Illuminate\Http\Resources\Json\JsonResource
+     * @throws \LogicException
      */
     protected function guessResource(): JsonResource
     {
@@ -44,7 +43,7 @@ trait TransformsToResource
             }
         }
 
-        throw new LogicException(sprintf('Failed to find resource class for model [%s].', get_class($this)));
+        throw new LogicException(sprintf('Failed to find resource class for model [%s].', $this::class));
     }
 
     /**
@@ -63,13 +62,13 @@ trait TransformsToResource
         $relativeNamespace = Str::after($modelClass, '\\Models\\');
 
         $relativeNamespace = Str::contains($relativeNamespace, '\\')
-            ? Str::before($relativeNamespace, '\\'.class_basename($modelClass))
+            ? Str::beforeLast($relativeNamespace, '\\'.class_basename($modelClass))
             : '';
 
         $potentialResource = sprintf(
             '%s\\Http\\Resources\\%s%s',
             Str::before($modelClass, '\\Models'),
-            strlen($relativeNamespace) > 0 ? $relativeNamespace.'\\' : '',
+            (string) $relativeNamespace !== '' ? $relativeNamespace.'\\' : '',
             class_basename($modelClass)
         );
 

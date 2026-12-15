@@ -47,10 +47,8 @@ class PendingSingletonResourceRegistration
     /**
      * Create a new pending singleton resource registration instance.
      *
-     * @param  \Illuminate\Routing\ResourceRegistrar  $registrar
      * @param  string  $name
      * @param  string  $controller
-     * @param  array  $options
      */
     public function __construct(ResourceRegistrar $registrar, $name, $controller, array $options)
     {
@@ -261,6 +259,21 @@ class PendingSingletonResourceRegistration
     public function where($wheres)
     {
         $this->options['wheres'] = $wheres;
+
+        return $this;
+    }
+
+    /**
+     * Add metadata to the registered singleton resource routes.
+     *
+     * @return $this
+     */
+    public function metadata(array $metadata)
+    {
+        $this->options['metadata'] = RouteGroup::mergeMetadata(
+            $this->options['metadata'] ?? [],
+            $metadata
+        );
 
         return $this;
     }

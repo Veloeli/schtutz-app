@@ -5,6 +5,7 @@ namespace Illuminate\Pipeline;
 use Closure;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Pipeline\Hub as HubContract;
+use InvalidArgumentException;
 
 class Hub implements HubContract
 {
@@ -24,8 +25,6 @@ class Hub implements HubContract
 
     /**
      * Create a new Hub instance.
-     *
-     * @param  \Illuminate\Contracts\Container\Container|null  $container
      */
     public function __construct(?Container $container = null)
     {
@@ -35,7 +34,6 @@ class Hub implements HubContract
     /**
      * Define the default named pipeline.
      *
-     * @param  \Closure  $callback
      * @return void
      */
     public function defaults(Closure $callback)
@@ -47,7 +45,6 @@ class Hub implements HubContract
      * Define a new named pipeline.
      *
      * @param  string  $name
-     * @param  \Closure  $callback
      * @return void
      */
     public function pipeline($name, Closure $callback)
@@ -66,6 +63,10 @@ class Hub implements HubContract
     {
         $pipeline = $pipeline ?: 'default';
 
+        if (! isset($this->pipelines[$pipeline])) {
+            throw new InvalidArgumentException("Pipeline [{$pipeline}] is not defined.");
+        }
+
         return call_user_func(
             $this->pipelines[$pipeline], new Pipeline($this->container), $object
         );
@@ -74,7 +75,7 @@ class Hub implements HubContract
     /**
      * Get the container instance used by the hub.
      *
-     * @return \Illuminate\Contracts\Container\Container
+     * @return \Illuminate\Contracts\Container\Container|null
      */
     public function getContainer()
     {
@@ -84,7 +85,6 @@ class Hub implements HubContract
     /**
      * Set the container instance used by the hub.
      *
-     * @param  \Illuminate\Contracts\Container\Container  $container
      * @return $this
      */
     public function setContainer(Container $container)

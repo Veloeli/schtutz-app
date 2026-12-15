@@ -39,7 +39,6 @@ class PruneCommand extends Command
     /**
      * Execute the console command.
      *
-     * @param  \Illuminate\Contracts\Events\Dispatcher  $events
      * @return void
      */
     public function handle(Dispatcher $events)
@@ -88,7 +87,6 @@ class PruneCommand extends Command
     /**
      * Prune the given model.
      *
-     * @param  string  $model
      * @return void
      */
     protected function pruneModel(string $model)
@@ -112,6 +110,8 @@ class PruneCommand extends Command
      * Determine the models that should be pruned.
      *
      * @return \Illuminate\Support\Collection
+     *
+     * @throws \InvalidArgumentException
      */
     protected function models()
     {
@@ -119,7 +119,7 @@ class PruneCommand extends Command
         $except = $this->option('except');
 
         if ($models && $except) {
-            throw new InvalidArgumentException('The --models and --except options cannot be combined.');
+            throw new InvalidArgumentException('The --model and --except options cannot be combined.');
         }
 
         if ($models) {
@@ -184,7 +184,6 @@ class PruneCommand extends Command
     /**
      * Determine if the given model is prunable.
      *
-     * @param  string  $model
      * @return bool
      */
     protected function isPrunable(string $model)

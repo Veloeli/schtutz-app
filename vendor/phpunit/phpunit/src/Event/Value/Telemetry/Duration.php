@@ -25,6 +25,8 @@ final readonly class Duration
 
     /**
      * @throws InvalidArgumentException
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function fromSecondsAndNanoseconds(int $seconds, int $nanoseconds): self
     {
@@ -80,9 +82,9 @@ final readonly class Duration
 
         return sprintf(
             '%02d:%02d:%02d.%09d',
-            $hours,
-            $minutes,
-            $seconds,
+            (int) $hours,
+            (int) $minutes,
+            (int) $seconds,
             $this->nanoseconds(),
         );
     }

@@ -2,11 +2,13 @@
 
 namespace Illuminate\Cache;
 
+use Illuminate\Contracts\Cache\CanFlushLocks;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\InteractsWithTime;
+use RuntimeException;
 
-class ArrayStore extends TaggableStore implements LockProvider
+class ArrayStore extends TaggableStore implements CanFlushLocks, LockProvider
 {
     use InteractsWithTime, RetrievesMultipleKeys;
 
@@ -25,20 +27,15 @@ class ArrayStore extends TaggableStore implements LockProvider
     public $locks = [];
 
     /**
-     * Indicates if values are serialized within the store.
-     *
-     * @var bool
-     */
-    protected $serializesValues;
-
-    /**
      * Create a new Array store.
      *
-     * @param  bool  $serializesValues
+     * @param  bool  $serializesValues  Indicates if values are serialized within the store.
+     * @param  array|bool|null  $serializableClasses  The classes that should be allowed during unserialization.
      */
-    public function __construct($serializesValues = false)
-    {
-        $this->serializesValues = $serializesValues;
+    public function __construct(
+        protected $serializesValues = false,
+        protected $serializableClasses = null,
+    ) {
     }
 
     /**
@@ -57,7 +54,7 @@ class ArrayStore extends TaggableStore implements LockProvider
 
         foreach ($this->storage as $key => $data) {
             $storage[$key] = [
-                'value' => unserialize($data['value']),
+                'value' => $this->unserialize($data['value']),
                 'expiresAt' => $data['expiresAt'],
             ];
         }
@@ -87,7 +84,7 @@ class ArrayStore extends TaggableStore implements LockProvider
             return;
         }
 
-        return $this->serializesValues ? unserialize($item['value']) : $item['value'];
+        return $this->serializesValues ? $this->unserialize($item['value']) : $item['value'];
     }
 
     /**
@@ -155,6 +152,36 @@ class ArrayStore extends TaggableStore implements LockProvider
     }
 
     /**
+     * Adjust the expiration time of a cached item.
+     *
+     * @param  string  $key
+     * @param  int  $seconds
+     * @return bool
+     */
+    public function touch($key, $seconds)
+    {
+        $item = $this->storage[$key = $this->getPrefix().$key] ?? null;
+
+        if (is_null($item)) {
+            return false;
+        }
+
+        $expiresAt = $item['expiresAt'] ?? 0;
+
+        if ($expiresAt !== 0 && (Carbon::now()->getPreciseTimestamp(3) / 1000) >= $expiresAt) {
+            $this->forget($key);
+
+            return false;
+        }
+
+        $item['expiresAt'] = $this->calculateExpiration($seconds);
+
+        $this->storage = array_merge($this->storage, [$key => $item]);
+
+        return true;
+    }
+
+    /**
      * Remove an item from the cache.
      *
      * @param  string  $key
@@ -179,6 +206,22 @@ class ArrayStore extends TaggableStore implements LockProvider
     public function flush()
     {
         $this->storage = [];
+
+        return true;
+    }
+
+    /**
+     * Remove all locks from the store.
+     *
+     * @throws \RuntimeException
+     */
+    public function flushLocks(): bool
+    {
+        if (! $this->hasSeparateLockStore()) {
+            throw new RuntimeException('Flushing locks is only supported when the lock store is separate from the cache store.');
+        }
+
+        $this->locks = [];
 
         return true;
     }
@@ -238,5 +281,28 @@ class ArrayStore extends TaggableStore implements LockProvider
     public function restoreLock($name, $owner)
     {
         return $this->lock($name, 0, $owner);
+    }
+
+    /**
+     * Determine if the lock store is separate from the cache store.
+     */
+    public function hasSeparateLockStore(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Unserialize the given value.
+     *
+     * @param  string  $value
+     * @return mixed
+     */
+    protected function unserialize($value)
+    {
+        if ($this->serializableClasses !== null) {
+            return unserialize($value, ['allowed_classes' => $this->serializableClasses]);
+        }
+
+        return unserialize($value);
     }
 }

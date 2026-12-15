@@ -16,6 +16,9 @@ use UnitEnum;
 
 use function Illuminate\Support\enum_value;
 
+/**
+ * @phpstan-type TParam (Closure(\Illuminate\Bus\Batch, \Throwable|null): mixed)|(callable(\Illuminate\Bus\Batch, \Throwable|null): mixed)
+ */
 class PendingBatch
 {
     use Conditionable;
@@ -57,9 +60,6 @@ class PendingBatch
 
     /**
      * Create a new pending batch instance.
-     *
-     * @param  \Illuminate\Contracts\Container\Container  $container
-     * @param  \Illuminate\Support\Collection  $jobs
      */
     public function __construct(Container $container, Collection $jobs)
     {
@@ -92,8 +92,7 @@ class PendingBatch
     /**
      * Ensure the given job is batchable.
      *
-     * @param  object|array  $job
-     * @return void
+     * @throws \RuntimeException
      */
     protected function ensureJobIsBatchable(object|array $job): void
     {
@@ -102,7 +101,7 @@ class PendingBatch
                 return;
             }
 
-            if (! (static::$batchableClasses[$job::class] ?? false) && ! in_array(Batchable::class, class_uses_recursive($job))) {
+            if (! (static::$batchableClasses[$job::class] ?? false) && ! isset(class_uses_recursive($job)[Batchable::class])) {
                 static::$batchableClasses[$job::class] = false;
 
                 throw new RuntimeException(sprintf('Attempted to batch job [%s], but it does not use the Batchable trait.', $job::class));
@@ -232,8 +231,6 @@ class PendingBatch
      *
      * Optionally, add callbacks to be executed upon each job failure.
      *
-     * @template TParam of (Closure(\Illuminate\Bus\Batch, \Throwable|null): mixed)|(callable(\Illuminate\Bus\Batch, \Throwable|null): mixed)
-     *
      * @param  bool|TParam|array<array-key, TParam>  $param
      * @return $this
      */
@@ -287,7 +284,6 @@ class PendingBatch
     /**
      * Set the name for the batch.
      *
-     * @param  string  $name
      * @return $this
      */
     public function name(string $name)
@@ -300,7 +296,6 @@ class PendingBatch
     /**
      * Specify the queue connection that the batched jobs should run on.
      *
-     * @param  \UnitEnum|string  $connection
      * @return $this
      */
     public function onConnection(UnitEnum|string $connection)
@@ -346,7 +341,6 @@ class PendingBatch
     /**
      * Add additional data into the batch's options array.
      *
-     * @param  string  $key
      * @param  mixed  $value
      * @return $this
      */

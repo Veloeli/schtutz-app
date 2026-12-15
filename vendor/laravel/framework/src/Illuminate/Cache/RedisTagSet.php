@@ -11,8 +11,6 @@ class RedisTagSet extends TagSet
     /**
      * Add a reference entry to the tag set's underlying sorted set.
      *
-     * @param  string  $key
-     * @param  int|null  $ttl
      * @param  string|null  $updateWhen
      * @return void
      */
@@ -20,11 +18,14 @@ class RedisTagSet extends TagSet
     {
         $ttl = is_null($ttl) ? -1 : Carbon::now()->addSeconds($ttl)->getTimestamp();
 
+        $connection = $this->store->connection();
+        $prefix = $this->store->getPrefix();
+
         foreach ($this->tagIds() as $tagKey) {
             if ($updateWhen) {
-                $this->store->connection()->zadd($this->store->getPrefix().$tagKey, $updateWhen, $ttl, $key);
+                $connection->zadd($prefix.$tagKey, $updateWhen, $ttl, $key);
             } else {
-                $this->store->connection()->zadd($this->store->getPrefix().$tagKey, $ttl, $key);
+                $connection->zadd($prefix.$tagKey, $ttl, $key);
             }
         }
     }
@@ -44,12 +45,14 @@ class RedisTagSet extends TagSet
         };
 
         return new LazyCollection(function () use ($connection, $defaultCursorValue) {
+            $prefix = $this->store->getPrefix();
+
             foreach ($this->tagIds() as $tagKey) {
                 $cursor = $defaultCursorValue;
 
                 do {
                     $results = $connection->zscan(
-                        $this->store->getPrefix().$tagKey,
+                        $prefix.$tagKey,
                         $cursor,
                         ['match' => '*', 'count' => 1000]
                     );
@@ -66,14 +69,14 @@ class RedisTagSet extends TagSet
 
                     $entries = array_unique(array_keys($entries));
 
-                    if (count($entries) === 0) {
+                    if ($entries === []) {
                         continue;
                     }
 
                     foreach ($entries as $entry) {
                         yield $entry;
                     }
-                } while (((string) $cursor) !== $defaultCursorValue);
+                } while (((string) $cursor) !== ((string) $defaultCursorValue));
             }
         });
     }
@@ -85,9 +88,12 @@ class RedisTagSet extends TagSet
      */
     public function flushStaleEntries()
     {
-        $flushStaleEntries = function ($pipe) {
+        $prefix = $this->store->getPrefix();
+        $now = Carbon::now()->getTimestamp();
+
+        $flushStaleEntries = function ($pipe) use ($prefix, $now) {
             foreach ($this->tagIds() as $tagKey) {
-                $pipe->zremrangebyscore($this->store->getPrefix().$tagKey, 0, Carbon::now()->getTimestamp());
+                $pipe->zremrangebyscore($prefix.$tagKey, 0, $now);
             }
         };
 

@@ -5,6 +5,7 @@ namespace Illuminate\Log;
 use Closure;
 use Illuminate\Contracts\Log\ContextLogProcessor;
 use Illuminate\Support\Collection;
+use Illuminate\Support\RebindsCallbacksToSelf;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Monolog\Formatter\LineFormatter;
@@ -21,21 +22,18 @@ use Monolog\Logger as Monolog;
 use Monolog\Processor\ProcessorInterface;
 use Monolog\Processor\PsrLogMessageProcessor;
 use Psr\Log\LoggerInterface;
+use ReflectionException;
+use RuntimeException;
 use Throwable;
+
+use function Illuminate\Support\enum_value;
 
 /**
  * @mixin \Illuminate\Log\Logger
  */
 class LogManager implements LoggerInterface
 {
-    use ParsesLogConfiguration;
-
-    /**
-     * The application instance.
-     *
-     * @var \Illuminate\Contracts\Foundation\Application
-     */
-    protected $app;
+    use ParsesLogConfiguration, RebindsCallbacksToSelf;
 
     /**
      * The array of resolved channels.
@@ -68,17 +66,15 @@ class LogManager implements LoggerInterface
     /**
      * Create a new Log manager instance.
      *
-     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @param  \Illuminate\Contracts\Foundation\Application  $app  The application instance.
      */
-    public function __construct($app)
+    public function __construct(protected $app)
     {
-        $this->app = $app;
     }
 
     /**
      * Build an on-demand log channel.
      *
-     * @param  array  $config
      * @return \Psr\Log\LoggerInterface
      */
     public function build(array $config)
@@ -91,14 +87,13 @@ class LogManager implements LoggerInterface
     /**
      * Create a new, on-demand aggregate logger instance.
      *
-     * @param  array  $channels
      * @param  string|null  $channel
      * @return \Psr\Log\LoggerInterface
      */
     public function stack(array $channels, $channel = null)
     {
         return (new Logger(
-            $this->createStackDriver(compact('channels', 'channel')),
+            $this->createStackDriver(['channels' => $channels, 'name' => $channel]),
             $this->app['events']
         ))->withContext($this->sharedContext);
     }
@@ -106,7 +101,7 @@ class LogManager implements LoggerInterface
     /**
      * Get a log channel instance.
      *
-     * @param  string|null  $channel
+     * @param  \UnitEnum|string|null  $channel
      * @return \Psr\Log\LoggerInterface
      */
     public function channel($channel = null)
@@ -117,19 +112,18 @@ class LogManager implements LoggerInterface
     /**
      * Get a log driver instance.
      *
-     * @param  string|null  $driver
+     * @param  \UnitEnum|string|null  $driver
      * @return \Psr\Log\LoggerInterface
      */
     public function driver($driver = null)
     {
-        return $this->get($this->parseDriver($driver));
+        return $this->get($this->parseDriver(enum_value($driver)));
     }
 
     /**
      * Attempt to get the log from the local cache.
      *
-     * @param  string  $name
-     * @param  array|null  $config
+     * @param  string|null  $name
      * @return \Psr\Log\LoggerInterface
      */
     protected function get($name, ?array $config = null)
@@ -159,8 +153,7 @@ class LogManager implements LoggerInterface
     /**
      * Apply the configured taps for the logger.
      *
-     * @param  string  $name
-     * @param  \Illuminate\Log\Logger  $logger
+     * @param  string|null  $name
      * @return \Illuminate\Log\Logger
      */
     protected function tap($name, Logger $logger)
@@ -208,8 +201,7 @@ class LogManager implements LoggerInterface
     /**
      * Resolve the given log instance by name.
      *
-     * @param  string  $name
-     * @param  array|null  $config
+     * @param  string|null  $name
      * @return \Psr\Log\LoggerInterface
      *
      * @throws \InvalidArgumentException
@@ -238,7 +230,6 @@ class LogManager implements LoggerInterface
     /**
      * Call a custom driver creator.
      *
-     * @param  array  $config
      * @return mixed
      */
     protected function callCustomCreator(array $config)
@@ -249,7 +240,6 @@ class LogManager implements LoggerInterface
     /**
      * Create a custom log driver instance.
      *
-     * @param  array  $config
      * @return \Psr\Log\LoggerInterface
      */
     protected function createCustomDriver(array $config)
@@ -262,7 +252,6 @@ class LogManager implements LoggerInterface
     /**
      * Create an aggregate log driver instance.
      *
-     * @param  array  $config
      * @return \Psr\Log\LoggerInterface
      */
     protected function createStackDriver(array $config)
@@ -297,7 +286,6 @@ class LogManager implements LoggerInterface
     /**
      * Create an instance of the single file log driver.
      *
-     * @param  array  $config
      * @return \Psr\Log\LoggerInterface
      */
     protected function createSingleDriver(array $config)
@@ -315,15 +303,44 @@ class LogManager implements LoggerInterface
     /**
      * Create an instance of the daily file log driver.
      *
-     * @param  array  $config
      * @return \Psr\Log\LoggerInterface
      */
     protected function createDailyDriver(array $config)
     {
+        return $this->createRotatingDriver(
+            $config,
+            RotatingFileHandler::FILE_PER_DAY,
+            $config['max_files'] ?? $config['days'] ?? 7,
+        );
+    }
+
+    /**
+     * Create an instance of the monthly file log driver.
+     *
+     * @return \Psr\Log\LoggerInterface
+     */
+    protected function createMonthlyDriver(array $config)
+    {
+        return $this->createRotatingDriver(
+            $config,
+            RotatingFileHandler::FILE_PER_MONTH,
+            $config['max_files'] ?? 3,
+        );
+    }
+
+    /**
+     * Create an instance of a rotating file log driver.
+     *
+     * @param  int  $maxFiles
+     * @return \Psr\Log\LoggerInterface
+     */
+    protected function createRotatingDriver(array $config, string $dateFormat, $maxFiles)
+    {
         return new Monolog($this->parseChannel($config), [
             $this->prepareHandler(new RotatingFileHandler(
-                $config['path'], $config['days'] ?? 7, $this->level($config),
-                $config['bubble'] ?? true, $config['permission'] ?? null, $config['locking'] ?? false
+                $config['path'], $maxFiles, $this->level($config),
+                $config['bubble'] ?? true, $config['permission'] ?? null, $config['locking'] ?? false,
+                $dateFormat,
             ), $config),
         ], $config['replace_placeholders'] ?? false ? [new PsrLogMessageProcessor()] : []);
     }
@@ -331,7 +348,6 @@ class LogManager implements LoggerInterface
     /**
      * Create an instance of the Slack log driver.
      *
-     * @param  array  $config
      * @return \Psr\Log\LoggerInterface
      */
     protected function createSlackDriver(array $config)
@@ -355,7 +371,6 @@ class LogManager implements LoggerInterface
     /**
      * Create an instance of the syslog log driver.
      *
-     * @param  array  $config
      * @return \Psr\Log\LoggerInterface
      */
     protected function createSyslogDriver(array $config)
@@ -371,7 +386,6 @@ class LogManager implements LoggerInterface
     /**
      * Create an instance of the "error log" log driver.
      *
-     * @param  array  $config
      * @return \Psr\Log\LoggerInterface
      */
     protected function createErrorlogDriver(array $config)
@@ -386,7 +400,6 @@ class LogManager implements LoggerInterface
     /**
      * Create an instance of any handler available in Monolog.
      *
-     * @param  array  $config
      * @return \Psr\Log\LoggerInterface
      *
      * @throws \InvalidArgumentException
@@ -434,7 +447,6 @@ class LogManager implements LoggerInterface
     /**
      * Prepare the handlers for usage by Monolog.
      *
-     * @param  array  $handlers
      * @return array
      */
     protected function prepareHandlers(array $handlers)
@@ -449,8 +461,6 @@ class LogManager implements LoggerInterface
     /**
      * Prepare the handler for usage by Monolog.
      *
-     * @param  \Monolog\Handler\HandlerInterface  $handler
-     * @param  array  $config
      * @return \Monolog\Handler\HandlerInterface
      */
     protected function prepareHandler(HandlerInterface $handler, array $config = [])
@@ -491,7 +501,6 @@ class LogManager implements LoggerInterface
     /**
      * Share context across channels and stacks.
      *
-     * @param  array  $context
      * @return $this
      */
     public function shareContext(array $context)
@@ -557,7 +566,7 @@ class LogManager implements LoggerInterface
     /**
      * Get the log connection configuration.
      *
-     * @param  string  $name
+     * @param  string|null  $name
      * @return array|null
      */
     protected function configurationFor($name)
@@ -578,19 +587,18 @@ class LogManager implements LoggerInterface
     /**
      * Set the default log driver name.
      *
-     * @param  string  $name
+     * @param  \UnitEnum|string  $name
      * @return void
      */
     public function setDefaultDriver($name)
     {
-        $this->app['config']['logging.default'] = $name;
+        $this->app['config']['logging.default'] = enum_value($name);
     }
 
     /**
      * Register a custom driver creator Closure.
      *
      * @param  string  $driver
-     * @param  \Closure  $callback
      *
      * @param-closure-this  $this  $callback
      *
@@ -598,7 +606,13 @@ class LogManager implements LoggerInterface
      */
     public function extend($driver, Closure $callback)
     {
-        $this->customCreators[$driver] = $callback->bindTo($this, $this);
+        try {
+            $callback = $this->bindCallbackToSelf($callback) ?? throw new RuntimeException('Unable to bind custom driver callback');
+        } catch (ReflectionException $e) {
+            throw new RuntimeException('Unable to bind custom driver callback', previous: $e);
+        }
+
+        $this->customCreators[$driver] = $callback;
 
         return $this;
     }
@@ -606,12 +620,12 @@ class LogManager implements LoggerInterface
     /**
      * Unset the given channel instance.
      *
-     * @param  string|null  $driver
+     * @param  \UnitEnum|string|null  $driver
      * @return void
      */
     public function forgetChannel($driver = null)
     {
-        $driver = $this->parseDriver($driver);
+        $driver = $this->parseDriver(enum_value($driver));
 
         if (isset($this->channels[$driver])) {
             unset($this->channels[$driver]);
@@ -653,8 +667,6 @@ class LogManager implements LoggerInterface
      * System is unusable.
      *
      * @param  string|\Stringable  $message
-     * @param  array  $context
-     * @return void
      */
     public function emergency($message, array $context = []): void
     {
@@ -668,8 +680,6 @@ class LogManager implements LoggerInterface
      * trigger the SMS alerts and wake you up.
      *
      * @param  string|\Stringable  $message
-     * @param  array  $context
-     * @return void
      */
     public function alert($message, array $context = []): void
     {
@@ -682,8 +692,6 @@ class LogManager implements LoggerInterface
      * Example: Application component unavailable, unexpected exception.
      *
      * @param  string|\Stringable  $message
-     * @param  array  $context
-     * @return void
      */
     public function critical($message, array $context = []): void
     {
@@ -695,8 +703,6 @@ class LogManager implements LoggerInterface
      * be logged and monitored.
      *
      * @param  string|\Stringable  $message
-     * @param  array  $context
-     * @return void
      */
     public function error($message, array $context = []): void
     {
@@ -710,8 +716,6 @@ class LogManager implements LoggerInterface
      * that are not necessarily wrong.
      *
      * @param  string|\Stringable  $message
-     * @param  array  $context
-     * @return void
      */
     public function warning($message, array $context = []): void
     {
@@ -722,8 +726,6 @@ class LogManager implements LoggerInterface
      * Normal but significant events.
      *
      * @param  string|\Stringable  $message
-     * @param  array  $context
-     * @return void
      */
     public function notice($message, array $context = []): void
     {
@@ -736,8 +738,6 @@ class LogManager implements LoggerInterface
      * Example: User logs in, SQL logs.
      *
      * @param  string|\Stringable  $message
-     * @param  array  $context
-     * @return void
      */
     public function info($message, array $context = []): void
     {
@@ -748,8 +748,6 @@ class LogManager implements LoggerInterface
      * Detailed debug information.
      *
      * @param  string|\Stringable  $message
-     * @param  array  $context
-     * @return void
      */
     public function debug($message, array $context = []): void
     {
@@ -761,8 +759,6 @@ class LogManager implements LoggerInterface
      *
      * @param  mixed  $level
      * @param  string|\Stringable  $message
-     * @param  array  $context
-     * @return void
      */
     public function log($level, $message, array $context = []): void
     {

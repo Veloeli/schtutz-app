@@ -18,7 +18,7 @@ use IteratorAggregate;
  *
  * @immutable
  *
- * @template-implements IteratorAggregate<int, IniSetting>
+ * @template-implements IteratorAggregate<non-negative-int, IniSetting>
  */
 final readonly class IniSettingCollection implements Countable, IteratorAggregate
 {
@@ -29,6 +29,8 @@ final readonly class IniSettingCollection implements Countable, IteratorAggregat
 
     /**
      * @param list<IniSetting> $iniSettings
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function fromArray(array $iniSettings): self
     {

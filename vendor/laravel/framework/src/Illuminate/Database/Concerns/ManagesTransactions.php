@@ -49,7 +49,7 @@ trait ManagesTransactions
             $levelBeingCommitted = $this->transactions;
 
             try {
-                if ($this->transactions == 1) {
+                if ($this->transactions === 1) {
                     $this->fireConnectionEvent('committing');
                     $this->getPdo()->commit();
                 }
@@ -78,7 +78,6 @@ trait ManagesTransactions
     /**
      * Handle an exception encountered when running a transacted statement.
      *
-     * @param  \Throwable  $e
      * @param  int  $currentAttempt
      * @param  int  $maxAttempts
      * @return void
@@ -92,6 +91,12 @@ trait ManagesTransactions
         // let the developer handle it in another way. We will decrement too.
         if ($this->causedByConcurrencyError($e) &&
             $this->transactions > 1) {
+            try {
+                $this->performRollBack($this->transactions - 1);
+            } catch (Throwable) {
+                //
+            }
+
             $this->transactions--;
 
             $this->transactionsManager?->rollback(
@@ -147,7 +152,7 @@ trait ManagesTransactions
      */
     protected function createTransaction()
     {
-        if ($this->transactions == 0) {
+        if ($this->transactions === 0) {
             $this->reconnectIfMissingConnection();
 
             try {
@@ -177,7 +182,6 @@ trait ManagesTransactions
     /**
      * Handle an exception from a transaction beginning.
      *
-     * @param  \Throwable  $e
      * @return void
      *
      * @throws \Throwable
@@ -202,7 +206,7 @@ trait ManagesTransactions
      */
     public function commit()
     {
-        if ($this->transactionLevel() == 1) {
+        if ($this->transactionLevel() === 1) {
             $this->fireConnectionEvent('committing');
             $this->getPdo()->commit();
         }
@@ -222,7 +226,6 @@ trait ManagesTransactions
     /**
      * Handle an exception encountered when committing a transaction.
      *
-     * @param  \Throwable  $e
      * @param  int  $currentAttempt
      * @param  int  $maxAttempts
      * @return void
@@ -233,12 +236,24 @@ trait ManagesTransactions
     {
         $this->transactions = max(0, $this->transactions - 1);
 
+        $this->transactionsManager?->rollback(
+            $this->getName(), $this->transactions
+        );
+
         if ($this->causedByConcurrencyError($e) && $currentAttempt < $maxAttempts) {
+            $pdo = $this->getPdo();
+
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+
             return;
         }
 
         if ($this->causedByLostConnection($e)) {
             $this->transactions = 0;
+
+            $this->pdo = null;
         }
 
         throw $e;
@@ -257,9 +272,7 @@ trait ManagesTransactions
         // We allow developers to rollback to a certain transaction level. We will verify
         // that this given transaction level is valid before attempting to rollback to
         // that level. If it's not we will just return out and not attempt anything.
-        $toLevel = is_null($toLevel)
-            ? $this->transactions - 1
-            : $toLevel;
+        $toLevel ??= $this->transactions - 1;
 
         if ($toLevel < 0 || $toLevel >= $this->transactions) {
             return;
@@ -293,7 +306,7 @@ trait ManagesTransactions
      */
     protected function performRollBack($toLevel)
     {
-        if ($toLevel == 0) {
+        if ($toLevel === 0) {
             $pdo = $this->getPdo();
 
             if ($pdo->inTransaction()) {
@@ -309,7 +322,6 @@ trait ManagesTransactions
     /**
      * Handle an exception from a rollback.
      *
-     * @param  \Throwable  $e
      * @return void
      *
      * @throws \Throwable
@@ -318,6 +330,8 @@ trait ManagesTransactions
     {
         if ($this->causedByLostConnection($e)) {
             $this->transactions = 0;
+
+            $this->pdo = null;
 
             $this->transactionsManager?->rollback(
                 $this->getName(), $this->transactions

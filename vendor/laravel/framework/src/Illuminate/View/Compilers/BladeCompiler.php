@@ -41,6 +41,8 @@ class BladeCompiler extends Compiler implements CompilerInterface
         Concerns\CompilesUseStatements,
         ReflectsClosures;
 
+    const DEFAULT_ECHO_FORMAT = 'e(%s)';
+
     /**
      * All of the registered extensions.
      *
@@ -121,7 +123,7 @@ class BladeCompiler extends Compiler implements CompilerInterface
      *
      * @var string
      */
-    protected $echoFormat = 'e(%s)';
+    protected $echoFormat = self::DEFAULT_ECHO_FORMAT;
 
     /**
      * Array of footer lines to be added to the template.
@@ -196,7 +198,7 @@ class BladeCompiler extends Compiler implements CompilerInterface
             );
 
             if (! $this->files->exists($compiledPath)) {
-                $this->files->put($compiledPath, $contents);
+                $this->files->replace($compiledPath, $contents);
 
                 return;
             }
@@ -204,7 +206,15 @@ class BladeCompiler extends Compiler implements CompilerInterface
             $compiledHash = $this->files->hash($compiledPath, 'xxh128');
 
             if ($compiledHash !== hash('xxh128', $contents)) {
-                $this->files->put($compiledPath, $contents);
+                $this->files->replace($compiledPath, $contents);
+
+                return;
+            }
+
+            $lastModified = $this->files->lastModified($this->getPath());
+
+            if ($lastModified >= $this->files->lastModified($compiledPath)) {
+                touch($compiledPath, $lastModified + 1);
             }
         }
     }
@@ -307,7 +317,7 @@ class BladeCompiler extends Compiler implements CompilerInterface
         // If there are any footer lines that need to get added to a template we will
         // add them here at the end of the template. This gets used mainly for the
         // template inheritance via the extends keyword that should be appended.
-        if (count($this->footer) > 0) {
+        if ($this->footer !== []) {
             $result = $this->addFooters($result);
         }
 
@@ -333,11 +343,8 @@ class BladeCompiler extends Compiler implements CompilerInterface
     {
         $component = new class($string) extends Component
         {
-            protected $template;
-
-            public function __construct($template)
+            public function __construct(protected $template)
             {
-                $this->template = $template;
             }
 
             public function render()
@@ -360,7 +367,6 @@ class BladeCompiler extends Compiler implements CompilerInterface
     /**
      * Render a component instance to HTML.
      *
-     * @param  \Illuminate\View\Component  $component
      * @return string
      */
     public static function renderComponent(Component $component)
@@ -616,7 +622,6 @@ class BladeCompiler extends Compiler implements CompilerInterface
     /**
      * Determine if the given expression has the same number of opening and closing parentheses.
      *
-     * @param  string  $expression
      * @return bool
      */
     protected function hasEvenNumberOfParentheses(string $expression)
@@ -635,9 +640,9 @@ class BladeCompiler extends Compiler implements CompilerInterface
         $closing = 0;
 
         foreach ($tokens as $token) {
-            if ($token == ')') {
+            if ($token === ')') {
                 $closing++;
-            } elseif ($token == '(') {
+            } elseif ($token === '(') {
                 $opening++;
             }
         }
@@ -702,7 +707,6 @@ class BladeCompiler extends Compiler implements CompilerInterface
     /**
      * Register a custom Blade compiler.
      *
-     * @param  callable  $compiler
      * @return void
      */
     public function extend(callable $compiler)
@@ -724,7 +728,6 @@ class BladeCompiler extends Compiler implements CompilerInterface
      * Register an "if" statement directive.
      *
      * @param  string  $name
-     * @param  callable  $callback
      * @return void
      */
     public function if($name, callable $callback)
@@ -780,13 +783,11 @@ class BladeCompiler extends Compiler implements CompilerInterface
             [$class, $alias] = [$alias, $class];
         }
 
-        if (is_null($alias)) {
-            $alias = str_contains($class, '\\View\\Components\\')
-                ? (new Collection(explode('\\', Str::after($class, '\\View\\Components\\'))))
-                    ->map(fn ($segment) => Str::kebab($segment))
-                    ->implode(':')
-                : Str::kebab(class_basename($class));
-        }
+        $alias ??= str_contains($class, '\\View\\Components\\')
+            ? (new Stringable($class))->after('\\View\\Components\\')->explode('\\')
+                ->map(fn ($segment) => Str::kebab($segment))
+                ->implode(':')
+            : Str::kebab(class_basename($class));
 
         if (! empty($prefix)) {
             $alias = $prefix.'-'.$alias;
@@ -798,7 +799,6 @@ class BladeCompiler extends Compiler implements CompilerInterface
     /**
      * Register an array of class-based components.
      *
-     * @param  array  $components
      * @param  string  $prefix
      * @return void
      */
@@ -826,8 +826,6 @@ class BladeCompiler extends Compiler implements CompilerInterface
     /**
      * Register a new anonymous component path.
      *
-     * @param  string  $path
-     * @param  string|null  $prefix
      * @return void
      */
     public function anonymousComponentPath(string $path, ?string $prefix = null)
@@ -848,8 +846,6 @@ class BladeCompiler extends Compiler implements CompilerInterface
     /**
      * Register an anonymous component namespace.
      *
-     * @param  string  $directory
-     * @param  string|null  $prefix
      * @return void
      */
     public function anonymousComponentNamespace(string $directory, ?string $prefix = null)
@@ -960,7 +956,6 @@ class BladeCompiler extends Compiler implements CompilerInterface
      * Register a handler for custom directives, binding the handler to the compiler.
      *
      * @param  string  $name
-     * @param  callable  $handler
      * @return void
      *
      * @throws \InvalidArgumentException
@@ -974,8 +969,7 @@ class BladeCompiler extends Compiler implements CompilerInterface
      * Register a handler for custom directives.
      *
      * @param  string  $name
-     * @param  callable  $handler
-     * @param  bool  $bind
+     * @param  ($bind is true ? \Closure : callable)  $handler
      * @return void
      *
      * @throws \InvalidArgumentException
@@ -1002,7 +996,6 @@ class BladeCompiler extends Compiler implements CompilerInterface
     /**
      * Indicate that the following callable should be used to prepare strings for compilation.
      *
-     * @param  callable  $callback
      * @return $this
      */
     public function prepareStringsForCompilationUsing(callable $callback)
@@ -1015,7 +1008,6 @@ class BladeCompiler extends Compiler implements CompilerInterface
     /**
      * Register a new precompiler.
      *
-     * @param  callable  $precompiler
      * @return void
      */
     public function precompiler(callable $precompiler)
@@ -1024,10 +1016,27 @@ class BladeCompiler extends Compiler implements CompilerInterface
     }
 
     /**
+     * Get the path to the compiled version of a view.
+     *
+     * @param  string  $path
+     * @return string
+     */
+    public function getCompiledPath($path)
+    {
+        $compiled = parent::getCompiledPath($path);
+
+        // Non-default echo formats need their own compiled file so cached views are not reused...
+        if ($this->echoFormat === self::DEFAULT_ECHO_FORMAT) {
+            return $compiled;
+        }
+
+        return Str::beforeLast($compiled, '.').'_'.hash('xxh128', $this->echoFormat).'.'.$this->compiledExtension;
+    }
+
+    /**
      * Execute the given callback using a custom echo format.
      *
      * @param  string  $format
-     * @param  callable  $callback
      * @return string
      */
     public function usingEchoFormat($format, callable $callback)

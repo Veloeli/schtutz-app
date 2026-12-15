@@ -19,56 +19,108 @@ use PHPUnit\Runner\Extension\Extension;
  */
 abstract readonly class Metadata
 {
-    private const CLASS_LEVEL  = 0;
-    private const METHOD_LEVEL = 1;
+    private const int CLASS_LEVEL  = 0;
+    private const int METHOD_LEVEL = 1;
 
     /**
-     * @var 0|1
+     * @var int<0, 1>
      */
     private int $level;
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function after(int $priority): After
     {
         return new After(self::METHOD_LEVEL, $priority);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function afterClass(int $priority): AfterClass
     {
         return new AfterClass(self::METHOD_LEVEL, $priority);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
+    public static function allowMockObjectsWithoutExpectationsOnClass(): AllowMockObjectsWithoutExpectations
+    {
+        return new AllowMockObjectsWithoutExpectations(self::CLASS_LEVEL);
+    }
+
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
+    public static function allowMockObjectsWithoutExpectationsOnMethod(): AllowMockObjectsWithoutExpectations
+    {
+        return new AllowMockObjectsWithoutExpectations(self::METHOD_LEVEL);
+    }
+
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function backupGlobalsOnClass(bool $enabled): BackupGlobals
     {
         return new BackupGlobals(self::CLASS_LEVEL, $enabled);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function backupGlobalsOnMethod(bool $enabled): BackupGlobals
     {
         return new BackupGlobals(self::METHOD_LEVEL, $enabled);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function backupStaticPropertiesOnClass(bool $enabled): BackupStaticProperties
     {
         return new BackupStaticProperties(self::CLASS_LEVEL, $enabled);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function backupStaticPropertiesOnMethod(bool $enabled): BackupStaticProperties
     {
         return new BackupStaticProperties(self::METHOD_LEVEL, $enabled);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function before(int $priority): Before
     {
         return new Before(self::METHOD_LEVEL, $priority);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function beforeClass(int $priority): BeforeClass
     {
         return new BeforeClass(self::METHOD_LEVEL, $priority);
     }
 
     /**
+     * @param non-empty-string $namespace
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
+    public static function coversNamespace(string $namespace): CoversNamespace
+    {
+        return new CoversNamespace(self::CLASS_LEVEL, $namespace);
+    }
+
+    /**
      * @param class-string $className
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function coversClass(string $className): CoversClass
     {
@@ -76,7 +128,29 @@ abstract readonly class Metadata
     }
 
     /**
+     * @param class-string $className
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
+    public static function coversClassesThatExtendClass(string $className): CoversClassesThatExtendClass
+    {
+        return new CoversClassesThatExtendClass(self::CLASS_LEVEL, $className);
+    }
+
+    /**
+     * @param class-string $interfaceName
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
+    public static function coversClassesThatImplementInterface(string $interfaceName): CoversClassesThatImplementInterface
+    {
+        return new CoversClassesThatImplementInterface(self::CLASS_LEVEL, $interfaceName);
+    }
+
+    /**
      * @param trait-string $traitName
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function coversTrait(string $traitName): CoversTrait
     {
@@ -86,6 +160,8 @@ abstract readonly class Metadata
     /**
      * @param class-string     $className
      * @param non-empty-string $methodName
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function coversMethod(string $className, string $methodName): CoversMethod
     {
@@ -94,6 +170,8 @@ abstract readonly class Metadata
 
     /**
      * @param non-empty-string $functionName
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function coversFunction(string $functionName): CoversFunction
     {
@@ -101,34 +179,16 @@ abstract readonly class Metadata
     }
 
     /**
-     * @param non-empty-string $target
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
-    public static function coversOnClass(string $target): Covers
-    {
-        return new Covers(self::CLASS_LEVEL, $target);
-    }
-
-    /**
-     * @param non-empty-string $target
-     */
-    public static function coversOnMethod(string $target): Covers
-    {
-        return new Covers(self::METHOD_LEVEL, $target);
-    }
-
-    /**
-     * @param class-string $className
-     */
-    public static function coversDefaultClass(string $className): CoversDefaultClass
-    {
-        return new CoversDefaultClass(self::CLASS_LEVEL, $className);
-    }
-
     public static function coversNothingOnClass(): CoversNothing
     {
         return new CoversNothing(self::CLASS_LEVEL);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function coversNothingOnMethod(): CoversNothing
     {
         return new CoversNothing(self::METHOD_LEVEL);
@@ -137,14 +197,18 @@ abstract readonly class Metadata
     /**
      * @param class-string     $className
      * @param non-empty-string $methodName
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
-    public static function dataProvider(string $className, string $methodName): DataProvider
+    public static function dataProvider(string $className, string $methodName, bool $validateArgumentCount): DataProvider
     {
-        return new DataProvider(self::METHOD_LEVEL, $className, $methodName);
+        return new DataProvider(self::METHOD_LEVEL, $className, $methodName, $validateArgumentCount);
     }
 
     /**
      * @param class-string $className
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function dependsOnClass(string $className, bool $deepClone, bool $shallowClone): DependsOnClass
     {
@@ -154,22 +218,33 @@ abstract readonly class Metadata
     /**
      * @param class-string     $className
      * @param non-empty-string $methodName
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function dependsOnMethod(string $className, string $methodName, bool $deepClone, bool $shallowClone): DependsOnMethod
     {
         return new DependsOnMethod(self::METHOD_LEVEL, $className, $methodName, $deepClone, $shallowClone);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function disableReturnValueGenerationForTestDoubles(): DisableReturnValueGenerationForTestDoubles
     {
         return new DisableReturnValueGenerationForTestDoubles(self::CLASS_LEVEL);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function doesNotPerformAssertionsOnClass(): DoesNotPerformAssertions
     {
         return new DoesNotPerformAssertions(self::CLASS_LEVEL);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function doesNotPerformAssertionsOnMethod(): DoesNotPerformAssertions
     {
         return new DoesNotPerformAssertions(self::METHOD_LEVEL);
@@ -177,6 +252,8 @@ abstract readonly class Metadata
 
     /**
      * @param non-empty-string $globalVariableName
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function excludeGlobalVariableFromBackupOnClass(string $globalVariableName): ExcludeGlobalVariableFromBackup
     {
@@ -185,6 +262,8 @@ abstract readonly class Metadata
 
     /**
      * @param non-empty-string $globalVariableName
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function excludeGlobalVariableFromBackupOnMethod(string $globalVariableName): ExcludeGlobalVariableFromBackup
     {
@@ -194,6 +273,8 @@ abstract readonly class Metadata
     /**
      * @param class-string     $className
      * @param non-empty-string $propertyName
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function excludeStaticPropertyFromBackupOnClass(string $className, string $propertyName): ExcludeStaticPropertyFromBackup
     {
@@ -203,6 +284,8 @@ abstract readonly class Metadata
     /**
      * @param class-string     $className
      * @param non-empty-string $propertyName
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function excludeStaticPropertyFromBackupOnMethod(string $className, string $propertyName): ExcludeStaticPropertyFromBackup
     {
@@ -211,6 +294,8 @@ abstract readonly class Metadata
 
     /**
      * @param non-empty-string $groupName
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function groupOnClass(string $groupName): Group
     {
@@ -219,20 +304,32 @@ abstract readonly class Metadata
 
     /**
      * @param non-empty-string $groupName
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function groupOnMethod(string $groupName): Group
     {
         return new Group(self::METHOD_LEVEL, $groupName);
     }
 
-    public static function ignoreDeprecationsOnClass(): IgnoreDeprecations
+    /**
+     * @param null|non-empty-string $messagePattern
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
+    public static function ignoreDeprecationsOnClass(?string $messagePattern = null): IgnoreDeprecations
     {
-        return new IgnoreDeprecations(self::CLASS_LEVEL);
+        return new IgnoreDeprecations(self::CLASS_LEVEL, $messagePattern);
     }
 
-    public static function ignoreDeprecationsOnMethod(): IgnoreDeprecations
+    /**
+     * @param null|non-empty-string $messagePattern
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
+    public static function ignoreDeprecationsOnMethod(?string $messagePattern = null): IgnoreDeprecations
     {
-        return new IgnoreDeprecations(self::METHOD_LEVEL);
+        return new IgnoreDeprecations(self::METHOD_LEVEL, $messagePattern);
     }
 
     /**
@@ -251,21 +348,33 @@ abstract readonly class Metadata
         return new IgnorePhpunitDeprecations(self::METHOD_LEVEL);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function postCondition(int $priority): PostCondition
     {
         return new PostCondition(self::METHOD_LEVEL, $priority);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function preCondition(int $priority): PreCondition
     {
         return new PreCondition(self::METHOD_LEVEL, $priority);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function preserveGlobalStateOnClass(bool $enabled): PreserveGlobalState
     {
         return new PreserveGlobalState(self::CLASS_LEVEL, $enabled);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function preserveGlobalStateOnMethod(bool $enabled): PreserveGlobalState
     {
         return new PreserveGlobalState(self::METHOD_LEVEL, $enabled);
@@ -273,6 +382,8 @@ abstract readonly class Metadata
 
     /**
      * @param non-empty-string $functionName
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function requiresFunctionOnClass(string $functionName): RequiresFunction
     {
@@ -281,6 +392,8 @@ abstract readonly class Metadata
 
     /**
      * @param non-empty-string $functionName
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function requiresFunctionOnMethod(string $functionName): RequiresFunction
     {
@@ -288,8 +401,10 @@ abstract readonly class Metadata
     }
 
     /**
-     * @param class-string     $className
+     * @param non-empty-string $className
      * @param non-empty-string $methodName
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function requiresMethodOnClass(string $className, string $methodName): RequiresMethod
     {
@@ -297,8 +412,10 @@ abstract readonly class Metadata
     }
 
     /**
-     * @param class-string     $className
+     * @param non-empty-string $className
      * @param non-empty-string $methodName
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function requiresMethodOnMethod(string $className, string $methodName): RequiresMethod
     {
@@ -307,6 +424,8 @@ abstract readonly class Metadata
 
     /**
      * @param non-empty-string $operatingSystem
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function requiresOperatingSystemOnClass(string $operatingSystem): RequiresOperatingSystem
     {
@@ -315,6 +434,8 @@ abstract readonly class Metadata
 
     /**
      * @param non-empty-string $operatingSystem
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function requiresOperatingSystemOnMethod(string $operatingSystem): RequiresOperatingSystem
     {
@@ -323,6 +444,8 @@ abstract readonly class Metadata
 
     /**
      * @param non-empty-string $operatingSystemFamily
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function requiresOperatingSystemFamilyOnClass(string $operatingSystemFamily): RequiresOperatingSystemFamily
     {
@@ -331,17 +454,25 @@ abstract readonly class Metadata
 
     /**
      * @param non-empty-string $operatingSystemFamily
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function requiresOperatingSystemFamilyOnMethod(string $operatingSystemFamily): RequiresOperatingSystemFamily
     {
         return new RequiresOperatingSystemFamily(self::METHOD_LEVEL, $operatingSystemFamily);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function requiresPhpOnClass(Requirement $versionRequirement): RequiresPhp
     {
         return new RequiresPhp(self::CLASS_LEVEL, $versionRequirement);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function requiresPhpOnMethod(Requirement $versionRequirement): RequiresPhp
     {
         return new RequiresPhp(self::METHOD_LEVEL, $versionRequirement);
@@ -349,6 +480,8 @@ abstract readonly class Metadata
 
     /**
      * @param non-empty-string $extension
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function requiresPhpExtensionOnClass(string $extension, ?Requirement $versionRequirement): RequiresPhpExtension
     {
@@ -357,17 +490,25 @@ abstract readonly class Metadata
 
     /**
      * @param non-empty-string $extension
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function requiresPhpExtensionOnMethod(string $extension, ?Requirement $versionRequirement): RequiresPhpExtension
     {
         return new RequiresPhpExtension(self::METHOD_LEVEL, $extension, $versionRequirement);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function requiresPhpunitOnClass(Requirement $versionRequirement): RequiresPhpunit
     {
         return new RequiresPhpunit(self::CLASS_LEVEL, $versionRequirement);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function requiresPhpunitOnMethod(Requirement $versionRequirement): RequiresPhpunit
     {
         return new RequiresPhpunit(self::METHOD_LEVEL, $versionRequirement);
@@ -375,6 +516,8 @@ abstract readonly class Metadata
 
     /**
      * @param class-string<Extension> $extensionClass
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function requiresPhpunitExtensionOnClass(string $extensionClass): RequiresPhpunitExtension
     {
@@ -383,6 +526,8 @@ abstract readonly class Metadata
 
     /**
      * @param class-string<Extension> $extensionClass
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function requiresPhpunitExtensionOnMethod(string $extensionClass): RequiresPhpunitExtension
     {
@@ -390,8 +535,42 @@ abstract readonly class Metadata
     }
 
     /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
+    public static function requiresEnvironmentVariableOnClass(string $environmentVariableName, null|string $value): RequiresEnvironmentVariable
+    {
+        return new RequiresEnvironmentVariable(self::CLASS_LEVEL, $environmentVariableName, $value);
+    }
+
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
+    public static function requiresEnvironmentVariableOnMethod(string $environmentVariableName, null|string $value): RequiresEnvironmentVariable
+    {
+        return new RequiresEnvironmentVariable(self::METHOD_LEVEL, $environmentVariableName, $value);
+    }
+
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
+    public static function withEnvironmentVariableOnClass(string $environmentVariableName, null|string $value): WithEnvironmentVariable
+    {
+        return new WithEnvironmentVariable(self::CLASS_LEVEL, $environmentVariableName, $value);
+    }
+
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
+    public static function withEnvironmentVariableOnMethod(string $environmentVariableName, null|string $value): WithEnvironmentVariable
+    {
+        return new WithEnvironmentVariable(self::METHOD_LEVEL, $environmentVariableName, $value);
+    }
+
+    /**
      * @param non-empty-string $setting
      * @param non-empty-string $value
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function requiresSettingOnClass(string $setting, string $value): RequiresSetting
     {
@@ -401,27 +580,41 @@ abstract readonly class Metadata
     /**
      * @param non-empty-string $setting
      * @param non-empty-string $value
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function requiresSettingOnMethod(string $setting, string $value): RequiresSetting
     {
         return new RequiresSetting(self::METHOD_LEVEL, $setting, $value);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function runClassInSeparateProcess(): RunClassInSeparateProcess
     {
         return new RunClassInSeparateProcess(self::CLASS_LEVEL);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function runTestsInSeparateProcesses(): RunTestsInSeparateProcesses
     {
         return new RunTestsInSeparateProcesses(self::CLASS_LEVEL);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function runInSeparateProcess(): RunInSeparateProcess
     {
         return new RunInSeparateProcess(self::METHOD_LEVEL);
     }
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public static function test(): Test
     {
         return new Test(self::METHOD_LEVEL);
@@ -429,6 +622,8 @@ abstract readonly class Metadata
 
     /**
      * @param non-empty-string $text
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function testDoxOnClass(string $text): TestDox
     {
@@ -437,6 +632,8 @@ abstract readonly class Metadata
 
     /**
      * @param non-empty-string $text
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function testDoxOnMethod(string $text): TestDox
     {
@@ -444,7 +641,20 @@ abstract readonly class Metadata
     }
 
     /**
+     * @param class-string     $className
+     * @param non-empty-string $methodName
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
+    public static function testDoxFormatter(string $className, string $methodName): TestDoxFormatter
+    {
+        return new TestDoxFormatter(self::METHOD_LEVEL, $className, $methodName);
+    }
+
+    /**
      * @param ?non-empty-string $name
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function testWith(mixed $data, ?string $name = null): TestWith
     {
@@ -452,7 +662,19 @@ abstract readonly class Metadata
     }
 
     /**
+     * @param non-empty-string $namespace
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
+    public static function usesNamespace(string $namespace): UsesNamespace
+    {
+        return new UsesNamespace(self::CLASS_LEVEL, $namespace);
+    }
+
+    /**
      * @param class-string $className
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function usesClass(string $className): UsesClass
     {
@@ -460,7 +682,29 @@ abstract readonly class Metadata
     }
 
     /**
+     * @param class-string $className
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
+    public static function usesClassesThatExtendClass(string $className): UsesClassesThatExtendClass
+    {
+        return new UsesClassesThatExtendClass(self::CLASS_LEVEL, $className);
+    }
+
+    /**
+     * @param class-string $interfaceName
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
+    public static function usesClassesThatImplementInterface(string $interfaceName): UsesClassesThatImplementInterface
+    {
+        return new UsesClassesThatImplementInterface(self::CLASS_LEVEL, $interfaceName);
+    }
+
+    /**
      * @param trait-string $traitName
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function usesTrait(string $traitName): UsesTrait
     {
@@ -469,6 +713,8 @@ abstract readonly class Metadata
 
     /**
      * @param non-empty-string $functionName
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function usesFunction(string $functionName): UsesFunction
     {
@@ -478,6 +724,8 @@ abstract readonly class Metadata
     /**
      * @param class-string     $className
      * @param non-empty-string $methodName
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function usesMethod(string $className, string $methodName): UsesMethod
     {
@@ -485,36 +733,25 @@ abstract readonly class Metadata
     }
 
     /**
-     * @param non-empty-string $target
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
-    public static function usesOnClass(string $target): Uses
-    {
-        return new Uses(self::CLASS_LEVEL, $target);
-    }
-
-    /**
-     * @param non-empty-string $target
-     */
-    public static function usesOnMethod(string $target): Uses
-    {
-        return new Uses(self::METHOD_LEVEL, $target);
-    }
-
-    /**
-     * @param class-string $className
-     */
-    public static function usesDefaultClass(string $className): UsesDefaultClass
-    {
-        return new UsesDefaultClass(self::CLASS_LEVEL, $className);
-    }
-
     public static function withoutErrorHandler(): WithoutErrorHandler
     {
         return new WithoutErrorHandler(self::METHOD_LEVEL);
     }
 
     /**
-     * @param 0|1 $level
+     * @param null|non-empty-string $messagePattern
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
+    public static function ignorePhpunitWarnings(?string $messagePattern): IgnorePhpunitWarnings
+    {
+        return new IgnorePhpunitWarnings(self::METHOD_LEVEL, $messagePattern);
+    }
+
+    /**
+     * @param int<0, 1> $level
      */
     protected function __construct(int $level)
     {
@@ -543,6 +780,14 @@ abstract readonly class Metadata
      * @phpstan-assert-if-true AfterClass $this
      */
     public function isAfterClass(): bool
+    {
+        return false;
+    }
+
+    /**
+     * @phpstan-assert-if-true AllowMockObjectsWithoutExpectations $this
+     */
+    public function isAllowMockObjectsWithoutExpectations(): bool
     {
         return false;
     }
@@ -580,9 +825,9 @@ abstract readonly class Metadata
     }
 
     /**
-     * @phpstan-assert-if-true Covers $this
+     * @phpstan-assert-if-true CoversNamespace $this
      */
-    public function isCovers(): bool
+    public function isCoversNamespace(): bool
     {
         return false;
     }
@@ -596,9 +841,17 @@ abstract readonly class Metadata
     }
 
     /**
-     * @phpstan-assert-if-true CoversDefaultClass $this
+     * @phpstan-assert-if-true CoversClassesThatExtendClass $this
      */
-    public function isCoversDefaultClass(): bool
+    public function isCoversClassesThatExtendClass(): bool
+    {
+        return false;
+    }
+
+    /**
+     * @phpstan-assert-if-true CoversClassesThatImplementInterface $this
+     */
+    public function isCoversClassesThatImplementInterface(): bool
     {
         return false;
     }
@@ -838,6 +1091,22 @@ abstract readonly class Metadata
     }
 
     /**
+     * @phpstan-assert-if-true RequiresEnvironmentVariable $this
+     */
+    public function isRequiresEnvironmentVariable(): bool
+    {
+        return false;
+    }
+
+    /**
+     * @phpstan-assert-if-true WithEnvironmentVariable $this
+     */
+    public function isWithEnvironmentVariable(): bool
+    {
+        return false;
+    }
+
+    /**
      * @phpstan-assert-if-true RequiresSetting $this
      */
     public function isRequiresSetting(): bool
@@ -854,6 +1123,14 @@ abstract readonly class Metadata
     }
 
     /**
+     * @phpstan-assert-if-true TestDoxFormatter $this
+     */
+    public function isTestDoxFormatter(): bool
+    {
+        return false;
+    }
+
+    /**
      * @phpstan-assert-if-true TestWith $this
      */
     public function isTestWith(): bool
@@ -862,9 +1139,9 @@ abstract readonly class Metadata
     }
 
     /**
-     * @phpstan-assert-if-true Uses $this
+     * @phpstan-assert-if-true UsesNamespace $this
      */
-    public function isUses(): bool
+    public function isUsesNamespace(): bool
     {
         return false;
     }
@@ -878,9 +1155,17 @@ abstract readonly class Metadata
     }
 
     /**
-     * @phpstan-assert-if-true UsesDefaultClass $this
+     * @phpstan-assert-if-true UsesClassesThatExtendClass $this
      */
-    public function isUsesDefaultClass(): bool
+    public function isUsesClassesThatExtendClass(): bool
+    {
+        return false;
+    }
+
+    /**
+     * @phpstan-assert-if-true UsesClassesThatImplementInterface $this
+     */
+    public function isUsesClassesThatImplementInterface(): bool
     {
         return false;
     }
@@ -913,6 +1198,14 @@ abstract readonly class Metadata
      * @phpstan-assert-if-true WithoutErrorHandler $this
      */
     public function isWithoutErrorHandler(): bool
+    {
+        return false;
+    }
+
+    /**
+     * @phpstan-assert-if-true IgnorePhpunitWarnings $this
+     */
+    public function isIgnorePhpunitWarnings(): bool
     {
         return false;
     }

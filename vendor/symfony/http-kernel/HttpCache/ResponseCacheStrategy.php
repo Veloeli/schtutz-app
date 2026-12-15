@@ -38,6 +38,7 @@ class ResponseCacheStrategy implements ResponseCacheStrategyInterface
     private bool $isNotCacheableResponseEmbedded = false;
     private int $age = 0;
     private \DateTimeInterface|false|null $lastModified = null;
+    private array $vary = [];
     private array $flagDirectives = [
         'no-cache' => null,
         'no-store' => null,
@@ -57,6 +58,12 @@ class ResponseCacheStrategy implements ResponseCacheStrategyInterface
     public function add(Response $response): void
     {
         ++$this->embeddedResponses;
+
+        foreach ($response->getVary() as $name) {
+            if ('' !== $name) {
+                $this->vary += [strtolower($name) => $name];
+            }
+        }
 
         foreach (self::OVERRIDE_DIRECTIVES as $directive) {
             if ($response->headers->hasCacheControlDirective($directive)) {
@@ -81,8 +88,10 @@ class ResponseCacheStrategy implements ResponseCacheStrategyInterface
 
         $maxAge = $response->headers->hasCacheControlDirective('max-age') ? (int) $response->headers->getCacheControlDirective('max-age') : null;
         $sharedMaxAge = $response->headers->hasCacheControlDirective('s-maxage') ? (int) $response->headers->getCacheControlDirective('s-maxage') : $maxAge;
-        $expires = $response->getExpires();
-        $expires = null !== $expires ? (int) $expires->format('U') - (int) $response->getDate()->format('U') : null;
+        if (null !== $expires = $response->getExpires()) {
+            $date = $response->getDate();
+            $expires = \PHP_INT_SIZE >= 8 ? $expires->getTimestamp() - $date->getTimestamp() : (int) $expires->format('U') - (int) $date->format('U');
+        }
 
         // See https://datatracker.ietf.org/doc/html/rfc7234#section-4.2.2
         // If a response is "public" but does not have maximum lifetime, heuristics might be applied.
@@ -123,6 +132,13 @@ class ResponseCacheStrategy implements ResponseCacheStrategyInterface
         $this->add($response);
 
         $response->headers->set('Age', $this->age);
+
+        // The final response varies on every header that one of the embedded responses varies on.
+        if (isset($this->vary['*'])) {
+            $response->setVary('*');
+        } elseif ($vary = array_diff_key($this->vary, array_change_key_case(array_flip($response->getVary())))) {
+            $response->setVary(implode(', ', $vary), false);
+        }
 
         if ($this->isNotCacheableResponseEmbedded) {
             $response->setLastModified(null);
@@ -175,7 +191,7 @@ class ResponseCacheStrategy implements ResponseCacheStrategyInterface
      */
     private function willMakeFinalResponseUncacheable(Response $response): bool
     {
-        // RFC2616: A response received with a status code of 200, 203, 300, 301 or 410
+        // RFC2616: A response received with a status code of 200, 203, 300, 301 or 410 (RFC 9110 adds 308)
         // MAY be stored by a cache […] unless a cache-control directive prohibits caching.
         if ($response->headers->hasCacheControlDirective('no-cache')
             || $response->headers->hasCacheControlDirective('no-store')
@@ -185,7 +201,7 @@ class ResponseCacheStrategy implements ResponseCacheStrategyInterface
 
         // Etag headers cannot be merged, they render the response uncacheable
         // by default (except if the response also has max-age etc.).
-        if (null === $response->getEtag() && \in_array($response->getStatusCode(), [200, 203, 300, 301, 410], true)) {
+        if (null === $response->getEtag() && \in_array($response->getStatusCode(), [200, 203, 300, 301, 308, 410], true)) {
             return false;
         }
 

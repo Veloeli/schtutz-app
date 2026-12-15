@@ -5,13 +5,6 @@ namespace Illuminate\Foundation;
 class AliasLoader
 {
     /**
-     * The array of class aliases.
-     *
-     * @var array
-     */
-    protected $aliases;
-
-    /**
      * Indicates if a loader has been registered.
      *
      * @var bool
@@ -28,24 +21,22 @@ class AliasLoader
     /**
      * The singleton instance of the loader.
      *
-     * @var \Illuminate\Foundation\AliasLoader
+     * @var \Illuminate\Foundation\AliasLoader|null
      */
     protected static $instance;
 
     /**
      * Create a new AliasLoader instance.
      *
-     * @param  array  $aliases
+     * @param  array  $aliases  The array of class aliases.
      */
-    private function __construct($aliases)
+    private function __construct(protected $aliases)
     {
-        $this->aliases = $aliases;
     }
 
     /**
      * Get or create the singleton alias loader instance.
      *
-     * @param  array  $aliases
      * @return \Illuminate\Foundation\AliasLoader
      */
     public static function getInstance(array $aliases = [])
@@ -103,9 +94,19 @@ class AliasLoader
             return $path;
         }
 
-        file_put_contents($path, $this->formatFacadeStub(
+        $stub = $this->formatFacadeStub(
             $alias, file_get_contents(__DIR__.'/stubs/facade.stub')
-        ));
+        );
+
+        // Atomic write to prevent race conditions...
+        $tempPath = tempnam(dirname($path), 'facade-');
+
+        // Fix permissions of tempPath because `tempnam()` creates it with permissions set to 0600...
+        @chmod($tempPath, 0777 - umask());
+
+        file_put_contents($tempPath, $stub);
+
+        rename($tempPath, $path);
 
         return $path;
     }
@@ -179,7 +180,6 @@ class AliasLoader
     /**
      * Set the registered aliases.
      *
-     * @param  array  $aliases
      * @return void
      */
     public function setAliases(array $aliases)

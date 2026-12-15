@@ -63,7 +63,9 @@ class Email implements Rule, DataAwareRule, ValidatorAwareRule
      * If no arguments are passed, the default email rule configuration will be returned.
      *
      * @param  static|callable|null  $callback
-     * @return static|void
+     * @return ($callback is null ? static : void)
+     *
+     * @throws \InvalidArgumentException
      */
     public static function defaults($callback = null)
     {
@@ -95,7 +97,6 @@ class Email implements Rule, DataAwareRule, ValidatorAwareRule
     /**
      * Ensure that the email is an RFC compliant email address.
      *
-     * @param  bool  $strict
      * @return $this
      */
     public function rfcCompliant(bool $strict = false)
@@ -148,7 +149,6 @@ class Email implements Rule, DataAwareRule, ValidatorAwareRule
     /**
      * Ensure the email address is valid using PHP's native email validation functions.
      *
-     * @param  bool  $allowUnicode
      * @return $this
      */
     public function withNativeValidation(bool $allowUnicode = false)

@@ -54,9 +54,6 @@ class BlueprintState
 
     /**
      * Create a new blueprint state instance.
-     *
-     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
-     * @param  \Illuminate\Database\Connection  $connection
      */
     public function __construct(Blueprint $blueprint, Connection $connection)
     {
@@ -98,7 +95,7 @@ class BlueprintState
 
         $this->foreignKeys = (new Collection($schema->getForeignKeys($table)))->map(fn ($foreignKey) => new ForeignKeyDefinition([
             'columns' => $foreignKey['columns'],
-            'on' => new Expression($foreignKey['foreign_table']),
+            'on' => new Expression($connection->getSchemaGrammar()->wrap($foreignKey['foreign_table'])),
             'references' => $foreignKey['foreign_columns'],
             'onUpdate' => $foreignKey['on_update'],
             'onDelete' => $foreignKey['on_delete'],
@@ -145,10 +142,9 @@ class BlueprintState
         return $this->foreignKeys;
     }
 
-    /*
+    /**
      * Update the blueprint's state.
      *
-     * @param  \Illuminate\Support\Fluent  $command
      * @return void
      */
     public function update(Fluent $command)

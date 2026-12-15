@@ -9,7 +9,10 @@ use Illuminate\Redis\Connectors\PhpRedisConnector;
 use Illuminate\Redis\Connectors\PredisConnector;
 use Illuminate\Support\Arr;
 use Illuminate\Support\ConfigurationUrlParser;
+use Illuminate\Support\RebindsCallbacksToSelf;
 use InvalidArgumentException;
+use ReflectionException;
+use RuntimeException;
 
 use function Illuminate\Support\enum_value;
 
@@ -18,6 +21,8 @@ use function Illuminate\Support\enum_value;
  */
 class RedisManager implements Factory
 {
+    use RebindsCallbacksToSelf;
+
     /**
      * The application instance.
      *
@@ -65,7 +70,6 @@ class RedisManager implements Factory
      *
      * @param  \Illuminate\Contracts\Foundation\Application  $app
      * @param  string  $driver
-     * @param  array  $config
      */
     public function __construct($app, $driver, array $config)
     {
@@ -84,11 +88,7 @@ class RedisManager implements Factory
     {
         $name = enum_value($name) ?: 'default';
 
-        if (isset($this->connections[$name])) {
-            return $this->connections[$name];
-        }
-
-        return $this->connections[$name] = $this->configure(
+        return $this->connections[$name] ?? $this->connections[$name] = $this->configure(
             $this->resolve($name), $name
         );
     }
@@ -141,7 +141,6 @@ class RedisManager implements Factory
     /**
      * Configure the given connection to prepare it for commands.
      *
-     * @param  \Illuminate\Redis\Connections\Connection  $connection
      * @param  string  $name
      * @return \Illuminate\Redis\Connections\Connection
      */
@@ -241,12 +240,12 @@ class RedisManager implements Factory
     /**
      * Disconnect the given connection and remove from local cache.
      *
-     * @param  string|null  $name
+     * @param  \UnitEnum|string|null  $name
      * @return void
      */
     public function purge($name = null)
     {
-        $name = $name ?: 'default';
+        $name = enum_value($name) ?: 'default';
 
         unset($this->connections[$name]);
     }
@@ -255,7 +254,6 @@ class RedisManager implements Factory
      * Register a custom driver creator Closure.
      *
      * @param  string  $driver
-     * @param  \Closure  $callback
      *
      * @param-closure-this  $this  $callback
      *
@@ -263,7 +261,13 @@ class RedisManager implements Factory
      */
     public function extend($driver, Closure $callback)
     {
-        $this->customCreators[$driver] = $callback->bindTo($this, $this);
+        try {
+            $callback = $this->bindCallbackToSelf($callback) ?? throw new RuntimeException('Unable to bind custom driver callback');
+        } catch (ReflectionException $e) {
+            throw new RuntimeException('Unable to bind custom driver callback', previous: $e);
+        }
+
+        $this->customCreators[$driver] = $callback;
 
         return $this;
     }

@@ -42,11 +42,6 @@ class Exception
 
     /**
      * Creates a new exception renderer instance.
-     *
-     * @param  \Symfony\Component\ErrorHandler\Exception\FlattenException  $exception
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \Illuminate\Foundation\Exceptions\Renderer\Listener  $listener
-     * @param  string  $basePath
      */
     public function __construct(FlattenException $exception, Request $request, Listener $listener, string $basePath)
     {
@@ -107,6 +102,18 @@ class Exception
     }
 
     /**
+     * Get the previous exceptions in the chain.
+     *
+     * @return \Illuminate\Support\Collection<int, static>
+     */
+    public function previousExceptions()
+    {
+        return once(fn () => (new Collection($this->exception->getAllPrevious()))->map(
+            fn ($previous) => new static($previous, $this->request, $this->listener, $this->basePath),
+        ));
+    }
+
+    /**
      * Get the exception's frames.
      *
      * @return \Illuminate\Support\Collection<int, Frame>
@@ -118,8 +125,17 @@ class Exception
                 return (string) realpath($path);
             }, array_values(ClassLoader::getRegisteredLoaders())[0]->getClassMap());
 
+            $trace = $this->exception->getTrace();
+
+            if (count($trace) > 1 && empty($trace[0]['class']) && empty($trace[0]['function'])) {
+                $trace[0]['class'] = $trace[1]['class'] ?? '';
+                $trace[0]['type'] = $trace[1]['type'] ?? '';
+                $trace[0]['function'] = $trace[1]['function'] ?? '';
+                $trace[0]['args'] = $trace[1]['args'] ?? [];
+            }
+
             $trace = array_values(array_filter(
-                $this->exception->getTrace(), fn ($trace) => isset($trace['file']),
+                $trace, fn ($trace) => isset($trace['file']),
             ));
 
             if (($trace[1]['class'] ?? '') === HandleExceptions::class) {
@@ -233,7 +249,7 @@ class Exception
     /**
      * Get the application's route parameters context.
      *
-     * @return array<string, mixed>|null
+     * @return string|null
      */
     public function applicationRouteParametersContext()
     {

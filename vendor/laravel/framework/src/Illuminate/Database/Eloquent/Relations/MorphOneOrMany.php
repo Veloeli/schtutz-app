@@ -23,9 +23,9 @@ abstract class MorphOneOrMany extends HasOneOrMany
     protected $morphType;
 
     /**
-     * The class name of the parent model.
+     * The morph class of the parent model.
      *
-     * @var class-string<TRelatedModel>
+     * @var class-string<TDeclaringModel>|string
      */
     protected $morphClass;
 
@@ -72,11 +72,12 @@ abstract class MorphOneOrMany extends HasOneOrMany
     /**
      * Create a new instance of the related model. Allow mass-assignment.
      *
-     * @param  array  $attributes
      * @return TRelatedModel
      */
     public function forceCreate(array $attributes = [])
     {
+        $attributes = array_merge($this->getQuery()->pendingAttributes, $attributes);
+
         $attributes[$this->getForeignKeyName()] = $this->getParentKey();
         $attributes[$this->getMorphType()] = $this->morphClass;
 
@@ -109,7 +110,6 @@ abstract class MorphOneOrMany extends HasOneOrMany
     /**
      * Insert new records or update the existing ones.
      *
-     * @param  array  $values
      * @param  array|string  $uniqueBy
      * @param  array|null  $update
      * @return int
@@ -156,9 +156,9 @@ abstract class MorphOneOrMany extends HasOneOrMany
     }
 
     /**
-     * Get the class name of the parent model.
+     * Get the morph class of the parent model.
      *
-     * @return class-string<TRelatedModel>
+     * @return class-string<TDeclaringModel>|string
      */
     public function getMorphClass()
     {

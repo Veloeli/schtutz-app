@@ -9,7 +9,6 @@ class SQLiteConnector extends Connector implements ConnectorInterface
     /**
      * Establish a database connection.
      *
-     * @param  array  $config
      * @return \PDO
      */
     public function connect(array $config)
@@ -32,8 +31,6 @@ class SQLiteConnector extends Connector implements ConnectorInterface
     /**
      * Get the absolute database path.
      *
-     * @param  string  $path
-     * @return string
      *
      * @throws \Illuminate\Database\SQLiteDatabaseDoesNotExistException
      */
@@ -46,12 +43,13 @@ class SQLiteConnector extends Connector implements ConnectorInterface
         // querying. In-memory databases shall be anonymous (:memory:) or named.
         if ($path === ':memory:' ||
             str_contains($path, '?mode=memory') ||
-            str_contains($path, '&mode=memory')
+            str_contains($path, '&mode=memory') ||
+            str_starts_with($path, 'file:')
         ) {
             return $path;
         }
 
-        $path = realpath($path) ?: realpath(base_path($path));
+        $path = realpath($path) ?: (function_exists('base_path') ? realpath(base_path($path)) : false);
 
         // Here we'll verify that the SQLite database exists before going any further
         // as the developer probably wants to know if the database exists and this
@@ -67,8 +65,6 @@ class SQLiteConnector extends Connector implements ConnectorInterface
      * Set miscellaneous user-configured pragmas.
      *
      * @param  \PDO  $connection
-     * @param  array  $config
-     * @return void
      */
     protected function configurePragmas($connection, array $config): void
     {
@@ -85,8 +81,6 @@ class SQLiteConnector extends Connector implements ConnectorInterface
      * Enable or disable foreign key constraints if configured.
      *
      * @param  \PDO  $connection
-     * @param  array  $config
-     * @return void
      */
     protected function configureForeignKeyConstraints($connection, array $config): void
     {
@@ -103,8 +97,6 @@ class SQLiteConnector extends Connector implements ConnectorInterface
      * Set the busy timeout if configured.
      *
      * @param  \PDO  $connection
-     * @param  array  $config
-     * @return void
      */
     protected function configureBusyTimeout($connection, array $config): void
     {
@@ -119,8 +111,6 @@ class SQLiteConnector extends Connector implements ConnectorInterface
      * Set the journal mode if configured.
      *
      * @param  \PDO  $connection
-     * @param  array  $config
-     * @return void
      */
     protected function configureJournalMode($connection, array $config): void
     {
@@ -135,8 +125,6 @@ class SQLiteConnector extends Connector implements ConnectorInterface
      * Set the synchronous mode if configured.
      *
      * @param  \PDO  $connection
-     * @param  array  $config
-     * @return void
      */
     protected function configureSynchronous($connection, array $config): void
     {

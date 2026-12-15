@@ -15,7 +15,9 @@ class ListFailedCommand extends Command
      *
      * @var string
      */
-    protected $name = 'queue:failed';
+    protected $signature = 'queue:failed
+                            {--queue= : Only list the failed jobs for the specified queue}
+                            {--json : Output the failed jobs as JSON}';
 
     /**
      * The console command description.
@@ -38,7 +40,13 @@ class ListFailedCommand extends Command
      */
     public function handle()
     {
-        if (count($jobs = $this->getFailedJobs()) === 0) {
+        $jobs = $this->getFailedJobs();
+
+        if ($this->option('json')) {
+            return $this->displayFailedJobsAsJson($jobs);
+        }
+
+        if (count($jobs) === 0) {
             return $this->components->info('No failed jobs found.');
         }
 
@@ -57,6 +65,7 @@ class ListFailedCommand extends Command
         $failed = $this->laravel['queue.failer']->all();
 
         return (new Collection($failed))
+            ->when($this->option('queue'), fn ($jobs, $queue) => $jobs->where('queue', $queue))
             ->map(fn ($failed) => $this->parseFailedJob((array) $failed))
             ->filter()
             ->all();
@@ -65,7 +74,6 @@ class ListFailedCommand extends Command
     /**
      * Parse the failed job row.
      *
-     * @param  array  $failed
      * @return array
      */
     protected function parseFailedJob(array $failed)
@@ -87,11 +95,19 @@ class ListFailedCommand extends Command
     {
         $payload = json_decode($payload, true);
 
-        if ($payload && (! isset($payload['data']['command']))) {
-            return $payload['job'] ?? null;
-        } elseif ($payload && isset($payload['data']['command'])) {
-            return $this->matchJobName($payload);
+        if (! $payload) {
+            return null;
         }
+
+        if (! isset($payload['data']['command'])) {
+            return $payload['job'] ?? null;
+        }
+
+        if (! empty($payload['displayName']) && is_string($payload['displayName'])) {
+            return $payload['displayName'];
+        }
+
+        return $this->matchJobName($payload);
     }
 
     /**
@@ -110,7 +126,6 @@ class ListFailedCommand extends Command
     /**
      * Display the failed jobs in the console.
      *
-     * @param  array  $jobs
      * @return void
      */
     protected function displayFailedJobs(array $jobs)
@@ -121,5 +136,21 @@ class ListFailedCommand extends Command
                 sprintf('<fg=gray>%s@%s</> %s', $job[1], $job[2], $job[3])
             ),
         );
+    }
+
+    /**
+     * Display the failed jobs as JSON.
+     *
+     * @return void
+     */
+    protected function displayFailedJobsAsJson(array $jobs)
+    {
+        $this->output->writeln((new Collection($jobs))->values()->map(fn ($job) => [
+            'id' => $job[0],
+            'connection' => $job[1],
+            'queue' => $job[2],
+            'class' => $job[3],
+            'failed_at' => $job[4],
+        ])->toJson());
     }
 }

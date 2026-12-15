@@ -7,7 +7,9 @@ use Illuminate\Container\Container;
 use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Support\Traits\Macroable;
+use InvalidArgumentException;
 use RuntimeException;
 
 class Attachment
@@ -37,8 +39,6 @@ class Attachment
 
     /**
      * Create a mail attachment.
-     *
-     * @param  \Closure  $resolver
      */
     private function __construct(Closure $resolver)
     {
@@ -64,13 +64,16 @@ class Attachment
      */
     public static function fromUrl($url)
     {
+        if (! Str::isUrl($url, ['http', 'https'])) {
+            throw new InvalidArgumentException('Attachment URLs must use the http or https scheme.');
+        }
+
         return static::fromPath($url);
     }
 
     /**
      * Create a mail attachment from in-memory data.
      *
-     * @param  \Closure  $data
      * @param  string|null  $name
      * @return static
      */
@@ -84,7 +87,6 @@ class Attachment
     /**
      * Create a mail attachment from an UploadedFile instance.
      *
-     * @param  \Illuminate\Http\UploadedFile  $file
      * @return static
      */
     public static function fromUploadedFile(UploadedFile $file)
@@ -171,8 +173,6 @@ class Attachment
     /**
      * Attach the attachment with the given strategies.
      *
-     * @param  \Closure  $pathStrategy
-     * @param  \Closure  $dataStrategy
      * @return mixed
      */
     public function attachWith(Closure $pathStrategy, Closure $dataStrategy)
@@ -186,6 +186,8 @@ class Attachment
      * @param  \Illuminate\Mail\Mailable|\Illuminate\Mail\Message|\Illuminate\Notifications\Messages\MailMessage  $mail
      * @param  array  $options
      * @return mixed
+     *
+     * @throws \RuntimeException
      */
     public function attachTo($mail, $options = [])
     {
@@ -212,7 +214,6 @@ class Attachment
     /**
      * Determine if the given attachment is equivalent to this attachment.
      *
-     * @param  \Illuminate\Mail\Attachment  $attachment
      * @param  array  $options
      * @return bool
      */

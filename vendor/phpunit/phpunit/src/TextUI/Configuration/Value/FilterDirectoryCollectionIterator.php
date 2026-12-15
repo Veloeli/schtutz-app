@@ -15,7 +15,7 @@ use Iterator;
 /**
  * @no-named-arguments Parameter names are not covered by the backward compatibility promise for PHPUnit
  *
- * @template-implements Iterator<int, FilterDirectory>
+ * @template-implements Iterator<non-negative-int, FilterDirectory>
  */
 final class FilterDirectoryCollectionIterator implements Iterator
 {
@@ -23,8 +23,15 @@ final class FilterDirectoryCollectionIterator implements Iterator
      * @var list<FilterDirectory>
      */
     private readonly array $directories;
+
+    /**
+     * @var non-negative-int
+     */
     private int $position = 0;
 
+    /**
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
     public function __construct(FilterDirectoryCollection $directories)
     {
         $this->directories = $directories->asArray();
@@ -40,6 +47,9 @@ final class FilterDirectoryCollectionIterator implements Iterator
         return $this->position < count($this->directories);
     }
 
+    /**
+     * @return non-negative-int
+     */
     public function key(): int
     {
         return $this->position;

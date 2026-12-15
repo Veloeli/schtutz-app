@@ -91,7 +91,6 @@ class JsonApiResource extends JsonResource
     /**
      * Get the resource's relationships.
      *
-     * @param  \Illuminate\Http\Request  $request
      * @return \Illuminate\Contracts\Support\Arrayable|array
      */
     public function toRelationships(Request $request)
@@ -250,6 +249,6 @@ class JsonApiResource extends JsonResource
         parent::flushState();
 
         static::$jsonApiInformation = [];
-        static::$maxRelationshipDepth = 3;
+        static::$maxRelationshipDepth = 5;
     }
 }

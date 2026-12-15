@@ -18,7 +18,7 @@ use IteratorAggregate;
  *
  * @immutable
  *
- * @template-implements IteratorAggregate<int, FilterDirectory>
+ * @template-implements IteratorAggregate<non-negative-int, FilterDirectory>
  */
 final readonly class FilterDirectoryCollection implements Countable, IteratorAggregate
 {
@@ -29,6 +29,8 @@ final readonly class FilterDirectoryCollection implements Countable, IteratorAgg
 
     /**
      * @param list<FilterDirectory> $directories
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function fromArray(array $directories): self
     {
@@ -55,7 +57,7 @@ final readonly class FilterDirectoryCollection implements Countable, IteratorAgg
 
     public function notEmpty(): bool
     {
-        return !empty($this->directories);
+        return $this->directories !== [];
     }
 
     public function getIterator(): FilterDirectoryCollectionIterator

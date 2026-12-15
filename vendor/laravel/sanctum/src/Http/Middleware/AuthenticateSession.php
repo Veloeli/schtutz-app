@@ -14,20 +14,12 @@ use Symfony\Component\HttpFoundation\Response;
 class AuthenticateSession
 {
     /**
-     * The authentication factory implementation.
-     *
-     * @var \Illuminate\Contracts\Auth\Factory
-     */
-    protected $auth;
-
-    /**
      * Create a new middleware instance.
      *
-     * @param  \Illuminate\Contracts\Auth\Factory  $auth
+     * @param  \Illuminate\Contracts\Auth\Factory  $auth  The authentication factory implementation.
      */
-    public function __construct(AuthFactory $auth)
+    public function __construct(protected AuthFactory $auth)
     {
-        $this->auth = $auth;
     }
 
     /**
@@ -52,7 +44,7 @@ class AuthenticateSession
         )->filter(
             fn ($guard, $driver) => ! $this->validatePasswordHash(
                 $guard,
-                $request->user()->getAuthPassword(),
+                $request->user($driver)?->getAuthPassword(),
                 $request->session()->get('password_hash_'.$driver)
             )
         );

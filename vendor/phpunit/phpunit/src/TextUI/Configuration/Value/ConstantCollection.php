@@ -18,7 +18,7 @@ use IteratorAggregate;
  *
  * @immutable
  *
- * @template-implements IteratorAggregate<int, Constant>
+ * @template-implements IteratorAggregate<non-negative-int, Constant>
  */
 final readonly class ConstantCollection implements Countable, IteratorAggregate
 {
@@ -29,6 +29,8 @@ final readonly class ConstantCollection implements Countable, IteratorAggregate
 
     /**
      * @param list<Constant> $constants
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
      */
     public static function fromArray(array $constants): self
     {

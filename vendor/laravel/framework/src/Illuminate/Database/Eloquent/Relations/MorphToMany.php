@@ -25,9 +25,9 @@ class MorphToMany extends BelongsToMany
     protected $morphType;
 
     /**
-     * The class name of the morph type constraint.
+     * The morph class of the morph type constraint.
      *
-     * @var class-string<TRelatedModel>
+     * @var class-string|string
      */
     protected $morphClass;
 
@@ -149,7 +149,6 @@ class MorphToMany extends BelongsToMany
     /**
      * Create a new pivot model instance.
      *
-     * @param  array  $attributes
      * @param  bool  $exists
      * @return TPivotModel
      */
@@ -202,7 +201,7 @@ class MorphToMany extends BelongsToMany
     }
 
     /**
-     * Get the fully qualified morph type for the relation.
+     * Get the fully-qualified morph type for the relation.
      *
      * @return string
      */
@@ -214,7 +213,7 @@ class MorphToMany extends BelongsToMany
     /**
      * Get the class name of the parent model.
      *
-     * @return class-string<TRelatedModel>
+     * @return class-string|string
      */
     public function getMorphClass()
     {
