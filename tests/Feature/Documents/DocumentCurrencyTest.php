@@ -34,7 +34,7 @@ class DocumentCurrencyTest extends TestCase
             'user_id'     => $user->id,
         ]);
 
-        $postingDate = Carbon::parse('2026-08-06');
+        $postingDate = Carbon::today();
 
         // Insert deterministic FX quotes
         Quote::create([
@@ -59,6 +59,7 @@ class DocumentCurrencyTest extends TestCase
         ]);
 
         $response->assertRedirect();
+        $response->assertSessionHasNoErrors();
 
         $document = Document::first();
 

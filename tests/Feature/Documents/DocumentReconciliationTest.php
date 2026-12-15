@@ -22,7 +22,7 @@ class DocumentReconciliationTest extends TestCase
     #[test]
     public function it_runs_full_reconciliation_for_three_users()
     {
-        $month = '2026-07-01';
+        $month = Carbon::today();
         $firstday = Carbon::parse($month)->startOfMonth();
 
         // ---------------------------------------------------------
