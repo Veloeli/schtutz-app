@@ -5,6 +5,8 @@ namespace Tests\Feature\Auth;
 use Tests\TestCase;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use PHPUnit\Framework\Attributes\Test;
 
 class RegistrationTest extends TestCase
@@ -21,27 +23,37 @@ class RegistrationTest extends TestCase
     }
 
     #[Test]
-    public function users_can_register()
+    public function users_can_register(): void
     {
+        Notification::fake();
+
         $response = $this->post('/register', [
-            'name' => 'Peter Example',
-            'email' => 'peter@example.com',
+            'name' => 'Karlheinz',
+            'email' => 'karlheinz@elvetia.ch',
             'password' => 'secret123',
             'password_confirmation' => 'secret123',
         ]);
 
-        $this->assertDatabaseHas('users', [
-            'email' => 'peter@example.com',
-        ]);
+        $response->assertSessionHasNoErrors();
 
-        $user = User::where('email', 'peter@example.com')->first();
+        $user = User::where('email', 'karlheinz@elvetia.ch')->first();
+
+        $this->assertNotNull($user);
 
         $this->assertAuthenticatedAs($user);
-        $response->assertRedirect('/');
+
+        $this->assertFalse($user->hasVerifiedEmail());
+
+        $response->assertRedirect(route('verification.notice'));
+
+        Notification::assertSentTo(
+            $user,
+            VerifyEmail::class
+        );
     }
 
     #[Test]
-    public function registration_requires_valid_data()
+    public function registration_requires_valid_data(): void
     {
         $response = $this->from('/register')->post('/register', [
             'name' => '',
@@ -51,7 +63,15 @@ class RegistrationTest extends TestCase
         ]);
 
         $this->assertGuest();
+
         $response->assertRedirect('/register');
-        $response->assertSessionHasErrors(['name', 'email', 'password']);
+
+        $response->assertSessionHasErrors([
+            'name',
+            'email',
+            'password',
+        ]);
+
+        $this->assertDatabaseCount('users', 0);
     }
 }

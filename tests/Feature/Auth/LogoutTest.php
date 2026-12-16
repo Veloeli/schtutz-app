@@ -12,15 +12,18 @@ class LogoutTest extends TestCase
     use RefreshDatabase;
 
     #[Test]
-    public function users_can_logout()
+    public function users_can_logout(): void
     {
         $user = User::factory()->create();
 
         $this->actingAs($user);
 
+        $this->assertAuthenticatedAs($user);
+
         $response = $this->post('/logout');
 
         $this->assertGuest();
-        $response->assertRedirect('/'); // or your login page
+
+        $response->assertRedirect('/');
     }
 }

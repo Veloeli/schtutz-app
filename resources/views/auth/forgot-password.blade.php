@@ -6,6 +6,12 @@
 
     <p class="text-muted">Enter your email and we’ll send you a reset link.</p>
 
+    @if (session('status'))
+        <div class="alert alert-success" role="alert">
+            {{ session('status') }}
+        </div>
+    @endif
+
     <form method="POST" action="{{ route('password.email') }}">
         @csrf
 
