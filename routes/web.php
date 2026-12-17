@@ -63,7 +63,14 @@ Route::middleware('auth', 'verified')->group(function () {
     // PROFILES
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-
+    Route::delete('/profile/email/pending', [ProfileController::class, 'cancelEmailChange'])->name('profile.email.cancel');
 });
 
+Route::get(
+    '/profile/email/verify/{id}/{hash}',
+    [ProfileController::class, 'verifyEmail']
+)
+    ->middleware(['auth', 'signed'])
+    ->name('profile.email.verify');
+    
 require __DIR__.'/auth.php';
