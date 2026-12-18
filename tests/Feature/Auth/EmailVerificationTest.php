@@ -144,7 +144,12 @@ class EmailVerificationTest extends TestCase
             ->actingAs($user)
             ->get($verificationUrl);
 
-        $response->assertForbidden();
+        $response->assertRedirect('/');
+
+        $response->assertSessionHas(
+            'error',
+            'This confirmation link is no longer valid. Please request a new one.'
+        );
 
         $this->assertFalse($user->fresh()->hasVerifiedEmail());
     }

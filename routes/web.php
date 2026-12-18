@@ -64,6 +64,7 @@ Route::middleware('auth', 'verified')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile/email/pending', [ProfileController::class, 'cancelEmailChange'])->name('profile.email.cancel');
+    Route::post('/profile/email/resend', [ProfileController::class, 'resendEmailChange'])->middleware('throttle:3,1')->name('profile.email.resend');
 });
 
 Route::get(

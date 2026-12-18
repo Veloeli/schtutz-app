@@ -6,6 +6,8 @@ use Tests\TestCase;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
+use Illuminate\Support\Facades\Notification;
+use App\Notifications\VerifyPendingEmail;
 
 class ProfileTest extends TestCase
 {
@@ -24,15 +26,18 @@ class ProfileTest extends TestCase
     }
 
     #[Test]
-    public function profile_information_can_be_updated()
+    public function profile_information_can_be_updated(): void
     {
         $user = User::factory()->create();
+
+        $originalEmail = $user->email;
+        $originalVerifiedAt = $user->email_verified_at;
 
         $response = $this
             ->actingAs($user)
             ->patch('/profile', [
                 'name' => 'Test User',
-                'email' => 'test@example.com',
+                'email' => $user->email,
                 'freeze_after' => 2,
             ]);
 
@@ -43,9 +48,11 @@ class ProfileTest extends TestCase
         $user->refresh();
 
         $this->assertSame('Test User', $user->name);
-        $this->assertSame('test@example.com', $user->email);
         $this->assertSame(2, $user->freeze_after);
-        $this->assertNull($user->email_verified_at);
+
+        $this->assertSame($originalEmail, $user->email);
+        $this->assertEquals($originalVerifiedAt, $user->email_verified_at);
+        $this->assertNull($user->pending_email);
     }
 
     #[Test]
@@ -68,47 +75,96 @@ class ProfileTest extends TestCase
         $this->assertNotNull($user->refresh()->email_verified_at);
     }
 
-/* account deletion currently not supported
     #[Test]
-    public function user_can_delete_their_account()
+    public function email_change_requires_current_password(): void
     {
-        $user = User::factory()->create([
-            'password' => bcrypt('password'),
-        ]);
+        $user = User::factory()->create();
 
-        $response = $this
-            ->actingAs($user)
-            ->delete('/profile', [
-                'password' => 'password',
-            ]);
-
-        $response
-            ->assertSessionHasNoErrors()
-            ->assertRedirect('/');
-
-        $this->assertGuest();
-        $this->assertNull($user->fresh());
-    }
-
-    #[Test]
-    public function correct_password_must_be_provided_to_delete_account()
-    {
-        $user = User::factory()->create([
-            'password' => bcrypt('password'),
-        ]);
+        $originalEmail = $user->email;
+        $originalVerifiedAt = $user->email_verified_at;
 
         $response = $this
             ->actingAs($user)
             ->from('/profile')
-            ->delete('/profile', [
-                'password' => 'wrong-password',
+            ->patch('/profile', [
+                'name' => $user->name,
+                'email' => 'new@elvetia.ch',
+                'freeze_after' => 2,
             ]);
 
-        $response
-            ->assertSessionHasErrorsIn('userDeletion', 'password')
-            ->assertRedirect('/profile');
+        $response->assertRedirect('/profile');
+        $response->assertSessionHasErrors('current_password');
 
-        $this->assertNotNull($user->fresh());
+        $user->refresh();
+
+        $this->assertSame($originalEmail, $user->email);
+        $this->assertNull($user->pending_email);
+        $this->assertEquals($originalVerifiedAt, $user->email_verified_at);
     }
-*/    
+
+    #[Test]
+    public function guests_cannot_update_profile(): void
+    {
+        $response = $this->patch('/profile', [
+            'name' => 'Unauthorized',
+            'email' => 'test@elvetia.ch',
+            'freeze_after' => 2,
+        ]);
+
+        $this->assertGuest();
+
+        $response->assertRedirect(route('login'));
+    }
+
+    #[Test]
+    public function user_can_resend_pending_email_confirmation(): void
+    {
+        Notification::fake();
+
+        $user = User::factory()->create([
+            'pending_email' => 'new@elvetia.ch',
+        ]);
+
+        $originalEmail = $user->email;
+        $originalVerifiedAt = $user->email_verified_at;
+
+        $response = $this
+            ->actingAs($user)
+            ->post(route('profile.email.resend'));
+
+        $response->assertRedirect(route('profile.edit'));
+        $response->assertSessionHas('status', 'email-change-resent');
+
+        Notification::assertSentOnDemand(
+            VerifyPendingEmail::class,
+            function ($notification, $channels, $notifiable) use ($user) {
+                return $notifiable->routes['mail'] === $user->pending_email;
+            }
+        );
+
+        $user->refresh();
+
+        $this->assertSame($originalEmail, $user->email);
+        $this->assertSame('new@elvetia.ch', $user->pending_email);
+        $this->assertEquals($originalVerifiedAt, $user->email_verified_at);
+    }
+    
+    #[Test]
+    public function user_cannot_resend_without_pending_email_change(): void
+    {
+        Notification::fake();
+
+        $user = User::factory()->create([
+            'pending_email' => null,
+        ]);
+
+        $response = $this
+            ->actingAs($user)
+            ->post(route('profile.email.resend'));
+
+        $response->assertRedirect(route('profile.edit'));
+        $response->assertSessionHas('error');
+
+        Notification::assertNothingSent();
+    }    
 }

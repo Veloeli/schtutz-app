@@ -8,7 +8,7 @@
         For your security, please confirm your password to continue.
     </p>
 
-    <form method="POST" action="{{ route('password.confirm') }}">
+    <form method="POST" action="{{ route('password.confirm.store') }}">
         @csrf
 
         <div class="mb-3">

@@ -2,19 +2,33 @@
 
 @section('content')
 
-{{-- Page Header --}}
+{{-- PAGE HEADER --}}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h2 class="mb-0">Profile</h2>
 
     @if ($user->pending_email)
-        <form method="POST" action="{{ route('profile.email.cancel') }}">
-            @csrf
-            @method('DELETE')
+        <div class="d-flex flex-wrap gap-2">
 
-            <button type="submit" class="btn btn-danger">
-                Cancel Pending Email Change
-            </button>
-        </form>
+            {{-- RESEND CONFIRMATION --}}
+            <form method="POST" action="{{ route('profile.email.resend') }}">
+                @csrf
+
+                <button type="submit" class="btn btn-primary">
+                    Resend Confirmation Email
+                </button>
+            </form>
+
+            {{-- CANCEL EMAIL CHANGE --}}
+            <form method="POST" action="{{ route('profile.email.cancel') }}">
+                @csrf
+                @method('DELETE')
+
+                <button type="submit" class="btn btn-danger">
+                    Cancel Pending Email Change
+                </button>
+            </form>
+
+        </div>
 
     @elseif (!$errors->has('current_password'))
         <a href="{{ route('password.change') }}" class="btn btn-primary">
@@ -36,10 +50,23 @@
     </div>
 @endif
 
+@if (session('status') === 'email-change-cancelled')
+    <div class="alert alert-success" role="alert">
+        Your pending email change has been cancelled.
+    </div>
+@endif
+
+@if (session('status') === 'email-change-resent')
+    <div class="alert alert-success" role="alert">
+        A new confirmation email has been sent to
+        <strong>{{ $user->pending_email }}</strong>.
+    </div>
+@endif
+
 {{-- PENDING EMAIL CHANGE --}}
 @if ($user->pending_email)
     <div class="alert alert-info" role="alert">
-        <strong>Email change pending</strong>
+        <strong>Email Change Pending</strong>
 
         <div class="mt-2">
             A confirmation link has been sent to
@@ -76,16 +103,10 @@
                     type="text"
                     id="name"
                     name="name"
-                    class="form-control @error('name') is-invalid @enderror"
+                    class="form-control"
                     value="{{ old('name', $user->name) }}"
                     required
                 >
-
-                @error('name')
-                    <div class="invalid-feedback">
-                        {{ $message }}
-                    </div>
-                @enderror
             </div>
 
             {{-- EMAIL --}}
@@ -98,16 +119,10 @@
                     type="email"
                     id="email"
                     name="email"
-                    class="form-control @error('email') is-invalid @enderror"
+                    class="form-control"
                     value="{{ old('email', $user->email) }}"
                     required
                 >
-
-                @error('email')
-                    <div class="invalid-feedback">
-                        {{ $message }}
-                    </div>
-                @enderror
             </div>
 
             {{-- CURRENT PASSWORD --}}
@@ -121,17 +136,11 @@
                         type="password"
                         id="current_password"
                         name="current_password"
-                        class="form-control @error('current_password') is-invalid @enderror"
+                        class="form-control"
                         autocomplete="current-password"
                         required
                         autofocus
                     >
-
-                    @error('current_password')
-                        <div class="invalid-feedback">
-                            {{ $message }}
-                        </div>
-                    @enderror
                 </div>
             @endif
 
@@ -155,7 +164,7 @@
                 <select
                     id="preferred_root_id"
                     name="preferred_root_id"
-                    class="form-select @error('preferred_root_id') is-invalid @enderror"
+                    class="form-select"
                 >
                     <option value="">— None —</option>
 
@@ -168,12 +177,6 @@
                         </option>
                     @endforeach
                 </select>
-
-                @error('preferred_root_id')
-                    <div class="invalid-feedback">
-                        {{ $message }}
-                    </div>
-                @enderror
             </div>
 
             {{-- FREEZE AFTER --}}
@@ -186,19 +189,13 @@
                     type="number"
                     id="freeze_after"
                     name="freeze_after"
-                    class="form-control @error('freeze_after') is-invalid @enderror"
+                    class="form-control"
                     min="1"
                     max="120"
                     step="1"
                     value="{{ old('freeze_after', $user->freeze_after) }}"
                     required
                 >
-
-                @error('freeze_after')
-                    <div class="invalid-feedback">
-                        {{ $message }}
-                    </div>
-                @enderror
             </div>
 
         </div>

@@ -22,14 +22,14 @@ class PasswordUpdateTest extends TestCase
         $response = $this
             ->actingAs($user)
             ->from('/password/change')
-            ->put('/password', [
+            ->put(route('user-password.update'), [
                 'current_password' => 'old-password',
                 'password' => 'new-password',
                 'password_confirmation' => 'new-password',
             ]);
 
         $response->assertSessionHasNoErrors();
-        $response->assertRedirect(route('profile.edit'));
+        $response->assertRedirect('/password/change');
         $response->assertSessionHas('status', 'password-updated');
 
         $this->assertTrue(
@@ -47,14 +47,19 @@ class PasswordUpdateTest extends TestCase
         $response = $this
             ->actingAs($user)
             ->from('/password/change')
-            ->put('/password', [
+            ->put(route('user-password.update'), [
                 'current_password' => 'wrong-password',
                 'password' => 'new-password',
                 'password_confirmation' => 'new-password',
             ]);
 
         $response->assertRedirect('/password/change');
-        $response->assertSessionHasErrors('current_password');
+
+        $response->assertSessionHasErrors(
+            ['current_password'],
+            null,
+            'updatePassword'
+        );
 
         $this->assertTrue(
             Hash::check('old-password', $user->fresh()->password)
@@ -71,14 +76,19 @@ class PasswordUpdateTest extends TestCase
         $response = $this
             ->actingAs($user)
             ->from('/password/change')
-            ->put('/password', [
+            ->put(route('user-password.update'), [
                 'current_password' => 'old-password',
                 'password' => 'new-password',
                 'password_confirmation' => 'different-password',
             ]);
 
         $response->assertRedirect('/password/change');
-        $response->assertSessionHasErrors('password');
+
+        $response->assertSessionHasErrors(
+            ['password'],
+            null,
+            'updatePassword'
+        );
 
         $this->assertTrue(
             Hash::check('old-password', $user->fresh()->password)
@@ -88,7 +98,7 @@ class PasswordUpdateTest extends TestCase
     #[Test]
     public function guests_cannot_update_password(): void
     {
-        $response = $this->put('/password', [
+        $response = $this->put(route('user-password.update'), [
             'current_password' => 'old-password',
             'password' => 'new-password',
             'password_confirmation' => 'new-password',
@@ -109,14 +119,19 @@ class PasswordUpdateTest extends TestCase
         $response = $this
             ->actingAs($user)
             ->from('/password/change')
-            ->put('/password', [
+            ->put(route('user-password.update'), [
                 'current_password' => 'old-password',
                 'password' => 'short',
                 'password_confirmation' => 'short',
             ]);
 
         $response->assertRedirect('/password/change');
-        $response->assertSessionHasErrors('password');
+
+        $response->assertSessionHasErrors(
+            ['password'],
+            null,
+            'updatePassword'
+        );
 
         $this->assertTrue(
             Hash::check('old-password', $user->fresh()->password)

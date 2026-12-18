@@ -4,7 +4,7 @@
 <div class="container mt-5" style="max-width: 480px;">
     <h2 class="mb-4">Reset Password</h2>
 
-    <form method="POST" action="{{ route('password.store') }}">
+    <form method="POST" action="{{ route('password.update') }}">
         @csrf
 
         <input type="hidden" name="token" value="{{ $request->route('token') }}">

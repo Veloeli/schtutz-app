@@ -2,11 +2,15 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Pagination\Paginator;
 use App\Models\RollupCategory;
 use App\Observers\RollupCategoryObserver;
+use Illuminate\Auth\Events\Verified;
+use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Pagination\Paginator;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -35,6 +39,27 @@ class AppServiceProvider extends ServiceProvider
                 'time' => $query->time,
             ]);
         });
+
+        VerifyEmail::toMailUsing(function ($notifiable, $url) {
+            return (new MailMessage)
+                ->subject('Schtutz - Confirm Your Email Address')
+                ->greeting("Hello {$notifiable->name},")
+                ->line('Welcome to Schtutz!')
+                ->line('Please confirm your email address by clicking the button below.')
+                ->action('Confirm Email Address', $url)
+                ->line('If you did not create an account, no further action is required.')
+                ->salutation('Regards, Schtutz');
+        });
+        
+        Event::listen(Verified::class, function (Verified $event) {
+            if (request()->routeIs('verification.verify')) {
+                session()->flash(
+                    'success',
+                    'Your email address has been confirmed successfully.'
+                );
+            }
+        });
+        
     }
 
     protected $policies = [

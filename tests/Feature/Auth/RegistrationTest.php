@@ -44,8 +44,8 @@ class RegistrationTest extends TestCase
 
         $this->assertFalse($user->hasVerifiedEmail());
 
-        $response->assertRedirect(route('verification.notice'));
-
+        $response->assertRedirect('/');
+        
         Notification::assertSentTo(
             $user,
             VerifyEmail::class

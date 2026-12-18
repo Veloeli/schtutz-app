@@ -26,13 +26,13 @@ class AuthenticationTest extends TestCase
     }
 
     #[Test]
-    public function login_ignores_previous_dashboard_destination(): void
+    public function login_redirects_to_previously_requested_page(): void
     {
         $user = User::factory()->create();
 
         $response = $this
             ->withSession([
-                'url.intended' => '/dashboard',
+                'url.intended' => '/documents',
             ])
             ->post('/login', [
                 'email' => $user->email,
@@ -40,6 +40,7 @@ class AuthenticationTest extends TestCase
             ]);
 
         $this->assertAuthenticatedAs($user);
-        $response->assertRedirect('/');
+
+        $response->assertRedirect('/documents');
     }
 }

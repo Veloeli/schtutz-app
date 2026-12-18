@@ -13,8 +13,10 @@ class VerifyPendingEmail extends Notification
 
     public function __construct(
         private readonly int $userId,
+        private readonly string $name,
         private readonly string $oldEmail,
-        private readonly string $newEmail
+        private readonly string $newEmail,
+        private readonly string $changeToken
     ) {}
 
     public function via(object $notifiable): array
@@ -30,12 +32,13 @@ class VerifyPendingEmail extends Notification
             [
                 'id' => $this->userId,
                 'hash' => sha1($this->newEmail),
+                'change' => $this->changeToken,
             ]
         );
 
         return (new MailMessage)
             ->subject('Schtutz - Confirm Your New Email Address')
-            ->greeting('Hello!')
+            ->greeting("Hello {$this->name},")
             ->line('You requested to change the email address associated with your Schtutz account.')
             ->line("Current email: {$this->oldEmail}")
             ->line("New email: {$this->newEmail}")
