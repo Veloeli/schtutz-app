@@ -11,20 +11,35 @@
 
         <div class="mb-3">
             <label>Email</label>
-            <input class="form-control" type="email" name="email" value="{{ old('email', $request->email) }}" required>
+            <input class="form-control"
+                   type="email"
+                   name="email"
+                   value="{{ old('email', $request->email) }}"
+                   autocomplete="username"
+                   required>
         </div>
 
         <div class="mb-3">
             <label>New Password</label>
-            <input class="form-control" type="password" name="password" required>
+            <input class="form-control"
+                   type="password"
+                   name="password"
+                   autocomplete="new-password"
+                   required>
         </div>
 
         <div class="mb-3">
             <label>Confirm Password</label>
-            <input class="form-control" type="password" name="password_confirmation" required>
+            <input class="form-control"
+                   type="password"
+                   name="password_confirmation"
+                   autocomplete="new-password"
+                   required>
         </div>
 
-        <button class="btn btn-primary w-100">Reset Password</button>
+        <button type="submit" class="btn btn-primary w-100">
+            Reset Password
+        </button>
     </form>
 </div>
 @endsection

@@ -10,8 +10,9 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('schtutz-favicon-16.png') }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('schtutz-favicon-32.png') }}">
 </head>
-
 <body>
     <!-- HEADER -->
     <header id="app-header" class="bg-dark text-white sticky-top" style="z-index: 2000;">
@@ -163,23 +164,43 @@
             }
         }
     </style>
+
+    <!-- PASSWORDS VISIBLE OR NOT -->
+    <script>
+    document.querySelectorAll('input[type="password"]').forEach(input => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'position-relative';
+
+        input.parentNode.insertBefore(wrapper, input);
+        wrapper.appendChild(input);
+
+        input.style.paddingRight = '45px';
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn position-absolute top-50 end-0 translate-middle-y border-0';
+        button.style.zIndex = '5';
+        button.setAttribute('aria-label', 'Passwort anzeigen');
+        button.innerHTML = '<i class="bi bi-eye"></i>';
+
+        wrapper.appendChild(button);
+
+        button.addEventListener('click', () => {
+            const visible = input.type === 'text';
+
+            input.type = visible ? 'password' : 'text';
+
+            button.innerHTML = visible
+                ? '<i class="bi bi-eye"></i>'
+                : '<i class="bi bi-eye-slash"></i>';
+
+            button.setAttribute(
+                'aria-label',
+                visible ? 'Passwort anzeigen' : 'Passwort verbergen'
+            );
+        });
+    });
+    </script>
+
 </body>
 </html>
-
-<!--
-<script>
-document.addEventListener("DOMContentLoaded", () => {
-    const alerts = document.querySelectorAll('.alert-success');
-
-    alerts.forEach(alert => {
-        setTimeout(() => {
-            alert.classList.add('fade-out');
-            setTimeout(() => {
-                const bsAlert = bootstrap.Alert.getOrCreateInstance(alert);
-                bsAlert.close();
-            }, 500);
-        }, 3000);
-    });
-});
-</script>
--->

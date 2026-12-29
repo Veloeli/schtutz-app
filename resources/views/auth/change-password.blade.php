@@ -14,6 +14,14 @@
         @csrf
         @method('PUT')
 
+        <input
+            type="text"
+            name="username"
+            value="{{ auth()->user()->email }}"
+            autocomplete="username"
+            hidden
+        >
+
         <div class="mb-3">
             <label for="current_password" class="form-label">
                 Current Password

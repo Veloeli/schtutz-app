@@ -8,26 +8,59 @@
         @csrf
 
         <div class="mb-3">
-            <label>Name</label>
-            <input class="form-control" type="text" name="name" required autofocus>
+            <label for="name" class="form-label">Name</label>
+            <input
+                id="name"
+                class="form-control"
+                type="text"
+                name="name"
+                autocomplete="name"
+                required
+                autofocus
+            >
         </div>
 
         <div class="mb-3">
-            <label>Email</label>
-            <input class="form-control" type="email" name="email" required>
+            <label for="email" class="form-label">Email</label>
+            <input
+                id="email"
+                class="form-control"
+                type="email"
+                name="email"
+                autocomplete="username"
+                required
+            >
         </div>
 
         <div class="mb-3">
-            <label>Password</label>
-            <input class="form-control" type="password" name="password" required>
+            <label for="password" class="form-label">Password</label>
+            <input
+                id="password"
+                class="form-control"
+                type="password"
+                name="password"
+                autocomplete="new-password"
+                required
+            >
         </div>
 
         <div class="mb-3">
-            <label>Confirm Password</label>
-            <input class="form-control" type="password" name="password_confirmation" required>
+            <label for="password_confirmation" class="form-label">
+                Confirm Password
+            </label>
+            <input
+                id="password_confirmation"
+                class="form-control"
+                type="password"
+                name="password_confirmation"
+                autocomplete="new-password"
+                required
+            >
         </div>
 
-        <button class="btn btn-primary w-100">Create Account</button>
+        <button type="submit" class="btn btn-primary w-100">
+            Create Account
+        </button>
     </form>
 </div>
 @endsection

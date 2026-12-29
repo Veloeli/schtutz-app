@@ -121,6 +121,7 @@
                     name="email"
                     class="form-control"
                     value="{{ old('email', $user->email) }}"
+                    autocomplete="off"
                     required
                 >
             </div>
