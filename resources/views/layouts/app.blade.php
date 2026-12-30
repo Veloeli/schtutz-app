@@ -19,14 +19,17 @@
         <div class="d-flex align-items-center justify-content-between py-2 px-3">
             <div class="fw-bold">Schtutz App</div>
 
-            <!-- Mobile menu button -->
-            <button 
-                class="btn btn-outline-light d-md-none" 
-                data-bs-toggle="offcanvas" 
-                data-bs-target="#sidebar"
-            >
-                <i class="bi bi-list"></i>
-            </button>
+<!-- Mobile menu button -->
+<button
+    type="button"
+    class="btn btn-link text-white border-0 p-2 d-md-none"
+    data-bs-toggle="offcanvas"
+    data-bs-target="#sidebar"
+    aria-controls="sidebar"
+    aria-label="Toggle navigation"
+>
+    <i class="bi bi-list fs-2"></i>
+</button>
         </div>
 
         <!-- ALERTS -->
