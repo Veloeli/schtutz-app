@@ -62,6 +62,19 @@ Route::middleware('auth', 'verified')->group(function () {
 
     // PROFILES
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+
+    Route::get('/profile/recovery-codes', function () {
+        $user = auth()->user();
+
+        abort_unless($user->hasEnabledTwoFactorAuthentication(), 404);
+
+        return view('profile.recovery-codes', [
+            'codes' => $user->recoveryCodes(),
+        ]);
+    })
+        ->middleware('password.confirm')
+        ->name('profile.recovery-codes');
+
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile/email/pending', [ProfileController::class, 'cancelEmailChange'])->name('profile.email.cancel');
     Route::post('/profile/email/resend', [ProfileController::class, 'resendEmailChange'])->middleware('throttle:3,1')->name('profile.email.resend');

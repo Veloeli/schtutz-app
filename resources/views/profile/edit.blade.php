@@ -29,9 +29,9 @@
             </form>
 
         </div>
-
-    @elseif (!$errors->has('current_password'))
-        <a href="{{ route('password.change') }}" class="btn btn-primary">
+    @else
+        <a href="{{ route('password.change') }}"
+           class="btn btn-primary">
             Change Password
         </a>
     @endif
@@ -82,7 +82,9 @@
 @endif
 
 {{-- PERSONAL INFORMATION --}}
-<form method="POST" action="{{ route('profile.update') }}">
+<form id="profileUpdateForm"
+      method="POST"
+      action="{{ route('profile.update') }}">
     @csrf
     @method('PATCH')
 
@@ -125,25 +127,6 @@
                     required
                 >
             </div>
-
-            {{-- CURRENT PASSWORD --}}
-            @if ($errors->has('current_password'))
-                <div class="mb-3">
-                    <label for="current_password" class="form-label">
-                        Current Password
-                    </label>
-
-                    <input
-                        type="password"
-                        id="current_password"
-                        name="current_password"
-                        class="form-control"
-                        autocomplete="current-password"
-                        required
-                        autofocus
-                    >
-                </div>
-            @endif
 
         </div>
     </div>
@@ -211,4 +194,440 @@
 
 </form>
 
+{{-- TWO-FACTOR AUTHENTICATION --}}
+<div class="card mt-4 mb-4">
+    <div class="card-header">
+        Two-Factor Authentication
+    </div>
+
+    <div class="card-body">
+
+        @if (!$user->two_factor_secret)
+
+            <p class="text-muted">
+                Add an extra layer of security to your account
+                using an authenticator app.
+            </p>
+
+            <form id="enableTwoFactorForm"
+                  method="POST"
+                  action="{{ route('two-factor.enable') }}">
+                @csrf
+
+                <button type="button"
+                        class="btn btn-primary"
+                        id="enableTwoFactorButton">
+                    Enable Two-Factor Authentication
+                </button>
+            </form>
+
+        @elseif (!$user->two_factor_confirmed_at)
+
+            <div class="alert alert-warning">
+                Two-factor authentication setup is pending confirmation.
+            </div>
+
+            <p>
+                Scan this QR code with your authenticator app:
+            </p>
+
+            <div class="mb-3">
+                {!! $user->twoFactorQrCodeSvg() !!}
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 align-items-end">
+                <form method="POST"
+                      action="{{ route('two-factor.confirm') }}">
+                    @csrf
+
+                    <div class="mb-3">
+                        <label for="code" class="form-label">
+                            Authentication Code
+                        </label>
+
+                        <input
+                            type="text"
+                            id="code"
+                            name="code"
+                            class="form-control"
+                            inputmode="numeric"
+                            pattern="[0-9]{6}"
+                            maxlength="6"
+                            autocomplete="one-time-code"
+                            autofocus
+                            required
+                        >
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">
+                        Confirm Two-Factor Authentication
+                    </button>
+                </form>
+
+                {{-- Cancel incomplete 2FA setup --}}
+                <form id="cancelTwoFactorForm"
+                      method="POST"
+                      action="{{ route('two-factor.disable') }}"
+                      class="mt-3">
+                    @csrf
+                    @method('DELETE')
+
+                    <button type="button"
+                            id="cancelTwoFactorButton"
+                            class="btn btn-secondary">
+                        Cancel 2FA Setup
+                    </button>
+                </form>
+            </div>
+
+        @else
+
+            <div class="alert alert-success">
+                Two-factor authentication is enabled.
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+
+                <a href="{{ route('profile.recovery-codes') }}"
+                   class="btn btn-secondary">
+                    Show Recovery Codes
+                </a>
+
+                <form id="disableTwoFactorForm"
+                      method="POST"
+                      action="{{ route('two-factor.disable') }}">
+                    @csrf
+                    @method('DELETE')
+
+                    <button type="button"
+                            class="btn btn-secondary"
+                            data-bs-toggle="modal"
+                            data-bs-target="#disableTwoFactorModal">
+                        Disable Two-Factor Authentication
+                    </button>
+                </form>
+
+            </div>
+
+        @endif
+
+    </div>
+</div>
+
+
+{{-- PASSWORD CONFIRMATION MODAL --}}
+<div class="modal fade"
+     id="confirmPasswordModal"
+     tabindex="-1"
+     aria-labelledby="confirmPasswordModalLabel"
+     aria-hidden="true">
+
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content bg-dark text-white">
+
+            <div class="modal-header">
+                <h5 class="modal-title"
+                    id="confirmPasswordModalLabel">
+                    Confirm Password
+                </h5>
+
+                <button type="button"
+                        class="btn-close btn-close-white"
+                        data-bs-dismiss="modal"
+                        aria-label="Close">
+                </button>
+            </div>
+
+            <form id="confirmPasswordForm">
+
+                <div class="modal-body">
+
+                    <p>
+                        For your security, please confirm
+                        your password to continue.
+                    </p>
+
+                    <div id="passwordConfirmationError"
+                         class="alert alert-danger d-none"
+                         role="alert">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="confirmationPassword"
+                               class="form-label">
+                            Password
+                        </label>
+
+                        <input
+                            type="password"
+                            id="confirmationPassword"
+                            name="password"
+                            class="form-control"
+                            autocomplete="current-password"
+                            required
+                        >
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+
+                    <button type="button"
+                            class="btn btn-secondary"
+                            data-bs-dismiss="modal">
+                        Cancel
+                    </button>
+
+                    <button type="submit"
+                            class="btn btn-primary">
+                        Confirm
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+</div>
+
+
+{{-- DISABLE TWO-FACTOR AUTHENTICATION MODAL --}}
+<div class="modal fade"
+     id="disableTwoFactorModal"
+     tabindex="-1"
+     aria-labelledby="disableTwoFactorModalLabel"
+     aria-hidden="true">
+
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content bg-dark text-white">
+
+            <div class="modal-header">
+                <h5 class="modal-title"
+                    id="disableTwoFactorModalLabel">
+                    Disable Two-Factor Authentication
+                </h5>
+
+                <button type="button"
+                        class="btn-close btn-close-white"
+                        data-bs-dismiss="modal"
+                        aria-label="Close">
+                </button>
+            </div>
+
+            <div class="modal-body">
+
+                <p>
+                    Are you sure you want to disable
+                    two-factor authentication?
+                </p>
+
+                <p class="text-warning mb-0">
+                    Your account will no longer require
+                    an authentication code when signing in.
+                    Your existing recovery codes will
+                    become invalid.
+                </p>
+
+            </div>
+
+            <div class="modal-footer">
+
+                <button type="button"
+                        class="btn btn-secondary"
+                        data-bs-dismiss="modal">
+                    Cancel
+                </button>
+
+                <button type="button"
+                        id="confirmDisableTwoFactor"
+                        class="btn btn-danger">
+                    Disable
+                </button>
+
+            </div>
+
+        </div>
+    </div>
+</div>
+
+@endsection
+
+
+@section('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const passwordModalElement =
+        document.getElementById('confirmPasswordModal');
+
+    const disableModalElement =
+        document.getElementById('disableTwoFactorModal');
+
+    const passwordModal =
+        bootstrap.Modal.getOrCreateInstance(passwordModalElement);
+
+    const disableModal =
+        bootstrap.Modal.getOrCreateInstance(disableModalElement);
+
+    const confirmForm =
+        document.getElementById('confirmPasswordForm');
+
+    const password =
+        document.getElementById('confirmationPassword');
+
+    const error =
+        document.getElementById('passwordConfirmationError');
+
+    const confirmButton =
+        confirmForm.querySelector('button[type="submit"]');
+
+    const enableForm =
+        document.getElementById('enableTwoFactorForm');
+
+    const disableForm =
+        document.getElementById('disableTwoFactorForm');
+
+    const profileForm =
+        document.getElementById('profileUpdateForm');
+
+    const emailInput =
+        document.getElementById('email');
+
+    const originalEmail =
+        @json($user->email);
+
+    let pendingForm = null;
+    let openingPasswordModal = false;
+
+
+    // ENABLE TWO-FACTOR AUTHENTICATION
+    document.getElementById('enableTwoFactorButton')
+        ?.addEventListener('click', function () {
+
+            pendingForm = enableForm;
+
+            passwordModal.show();
+        });
+
+
+    // DISABLE TWO-FACTOR AUTHENTICATION
+    document.getElementById('confirmDisableTwoFactor')
+        ?.addEventListener('click', function () {
+
+            pendingForm = disableForm;
+            openingPasswordModal = true;
+
+            disableModal.hide();
+        });
+
+
+    // DISABLE MODAL CLOSED
+    disableModalElement.addEventListener('hidden.bs.modal', function () {
+
+        if (openingPasswordModal) {
+            openingPasswordModal = false;
+            passwordModal.show();
+        } else {
+            pendingForm = null;
+        }
+
+    });
+
+
+    // PASSWORD MODAL OPENED
+    passwordModalElement.addEventListener('shown.bs.modal', function () {
+        password.focus();
+    });
+
+
+    // PASSWORD MODAL CLOSED
+    passwordModalElement.addEventListener('hidden.bs.modal', function () {
+
+        pendingForm = null;
+        password.value = '';
+        error.classList.add('d-none');
+        error.textContent = '';
+
+    });
+
+
+    // PASSWORD CONFIRMATION
+    confirmForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+
+        if (!pendingForm ) {
+            return;
+        }
+
+        error.classList.add('d-none');
+        confirmButton.disabled = true;
+
+        try {
+            const response = await fetch(
+                "{{ route('password.confirm.store') }}",
+                {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': "{{ csrf_token() }}"
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({
+                        password: password.value
+                    })
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error('Password confirmation failed.');
+            }
+
+            const data = await response.json();
+
+            if (data.confirmed !== true) {
+                throw new Error('Incorrect password.');
+            }
+
+            pendingForm .submit();
+
+        } catch (e) {
+            error.textContent = e.message;
+            error.classList.remove('d-none');
+            password.focus();
+
+        } finally {
+            confirmButton.disabled = false;
+        }
+    });
+
+    // PROFILE UPDATE
+    profileForm.addEventListener('submit', function (event) {
+
+        const emailChanged =
+            emailInput.value.trim() !== originalEmail;
+
+        if (!emailChanged) {
+            return;
+        }
+
+        event.preventDefault();
+
+        pendingForm = profileForm;
+
+        passwordModal.show();
+    });
+    
+    // CANCEL INCOMPLETE TWO-FACTOR SETUP
+    document.getElementById('cancelTwoFactorButton')
+        ?.addEventListener('click', function () {
+
+            pendingForm = document.getElementById('cancelTwoFactorForm');
+
+            passwordModal.show();
+        });    
+});
+
+</script>
 @endsection

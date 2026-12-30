@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable;
+use Laravel\Fortify\Contracts\PasswordConfirmedResponse;
 use Laravel\Fortify\Fortify;
 use Laravel\Fortify\LoginRateLimiter;
 /*use App\Http\Responses\RegisterResponse;
@@ -24,7 +25,23 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->instance(
+            PasswordConfirmedResponse::class,
+            new class implements PasswordConfirmedResponse {
+                public function toResponse($request)
+                {
+                    if ($request->wantsJson()) {
+                        return response()->json([
+                            'confirmed' => true,
+                        ]);
+                    }
+
+                    return redirect()->intended(
+                        route('profile.edit')
+                    );
+                }
+            }
+        );
     }
 
     /**
@@ -40,6 +57,9 @@ class FortifyServiceProvider extends ServiceProvider
         });
         Fortify::loginView(function () {
             return view('auth.login');
+        });
+        Fortify::twoFactorChallengeView(function () {
+            return view('auth.two-factor-challenge');
         });
         Fortify::requestPasswordResetLinkView(function () {
             return view('auth.forgot-password');

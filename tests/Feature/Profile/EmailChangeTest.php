@@ -67,10 +67,22 @@ class EmailChangeTest extends TestCase
     private function requestEmailChange(
         User $user,
         string $newEmail = self::NEW_EMAIL,
-        ?string $password = 'secret123'
+        ?string $password = 'secret123',
+        bool $passwordConfirmed = true
     ) {
+        $this->actingAs($user);
+
+        if ($passwordConfirmed) {
+            $this->withSession([
+                'auth.password_confirmed_at' => time(),
+            ]);
+        } else {
+            $this->withSession([
+                'auth.password_confirmed_at' => null,
+            ]);
+        }
+
         return $this
-            ->actingAs($user)
             ->from(route('profile.edit'))
             ->patch(route('profile.update'), [
                 'name' => $user->name,
@@ -118,52 +130,61 @@ class EmailChangeTest extends TestCase
     }
 
     #[Test]
-    public function email_change_requires_current_password(): void
+    public function test_email_change_requires_recent_password_confirmation(): void
     {
-        Notification::fake();
-
-        $user = $this->createUser();
+        $user = User::factory()->create([
+            'email' => 'original@elvetia.ch',
+        ]);
 
         $originalEmail = $user->email;
 
         $response = $this->requestEmailChange(
             $user,
-            self::NEW_EMAIL,
-            null
+            passwordConfirmed: false
         );
 
-        $response->assertSessionHasErrors('current_password');
+        $response->assertRedirect('/user/confirm-password');
+        $response->assertSessionHasNoErrors();
 
         $user->refresh();
 
         $this->assertSame($originalEmail, $user->email);
         $this->assertNull($user->pending_email);
         $this->assertNull($user->pending_email_token);
-
-        Notification::assertNothingSent();
     }
 
     #[Test]
-    public function email_change_rejects_wrong_password(): void
+    public function test_email_change_rejects_expired_password_confirmation(): void
     {
-        Notification::fake();
+        $user = User::factory()->create([
+            'email' => 'original@elvetia.ch',
+        ]);
 
-        $user = $this->createUser();
+        $originalEmail = $user->email;
 
-        $response = $this->requestEmailChange(
-            $user,
-            self::NEW_EMAIL,
-            'wrong-password'
-        );
+        $this->actingAs($user)
+            ->withSession([
+                'auth.password_confirmed_at' =>
+                    time() - config('auth.password_timeout', 10800) - 1,
+            ]);
 
-        $response->assertSessionHasErrors('current_password');
+        $response = $this
+            ->from(route('profile.edit'))
+            ->patch(route('profile.update'), [
+                'name' => $user->name,
+                'email' => self::NEW_EMAIL,
+                'preferred_root_id' => null,
+                'freeze_after' => 12,
+            ]);
+
+        $response->assertRedirect('/user/confirm-password');
+        $response->assertSessionHasNoErrors();
 
         $user->refresh();
 
+        $this->assertSame($originalEmail, $user->email);
         $this->assertNull($user->pending_email);
         $this->assertNull($user->pending_email_token);
-
-        Notification::assertNothingSent();
     }
 
     #[Test]

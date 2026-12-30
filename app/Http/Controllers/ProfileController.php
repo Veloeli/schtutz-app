@@ -6,6 +6,7 @@ use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\Rollup;
 use App\Models\User;
 use App\Notifications\VerifyPendingEmail;
+use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -49,6 +50,19 @@ class ProfileController extends Controller
         $pendingEmailChanged =
             $validated['email'] !== $user->email
             && $validated['email'] !== $user->pending_email;
+            
+        // Require recent password confirmation for email changes
+        if ($pendingEmailChanged) {
+            $response = app(\Illuminate\Auth\Middleware\RequirePassword::class)
+                ->handle(
+                    $request,
+                    fn ($request) => null
+                );
+
+            if ($response !== null) {
+                return $response;
+            }
+        }
 
         // Update ordinary profile attributes
         $user->fill(

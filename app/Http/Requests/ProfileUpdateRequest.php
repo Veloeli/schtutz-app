@@ -12,8 +12,6 @@ class ProfileUpdateRequest extends FormRequest
     {
         $user = $this->user();
 
-        $emailChanged = $this->input('email') !== $user->email;
-
         return [
             'name' => [
                 'required',
@@ -28,12 +26,6 @@ class ProfileUpdateRequest extends FormRequest
                 'email',
                 'max:255',
                 Rule::unique(User::class)->ignore($user->id),
-            ],
-
-            'current_password' => [
-                Rule::requiredIf($emailChanged),
-                'nullable',
-                'current_password',
             ],
         ];
     }

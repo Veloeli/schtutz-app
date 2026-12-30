@@ -76,33 +76,6 @@ class ProfileTest extends TestCase
     }
 
     #[Test]
-    public function email_change_requires_current_password(): void
-    {
-        $user = User::factory()->create();
-
-        $originalEmail = $user->email;
-        $originalVerifiedAt = $user->email_verified_at;
-
-        $response = $this
-            ->actingAs($user)
-            ->from('/profile')
-            ->patch('/profile', [
-                'name' => $user->name,
-                'email' => 'new@elvetia.ch',
-                'freeze_after' => 2,
-            ]);
-
-        $response->assertRedirect('/profile');
-        $response->assertSessionHasErrors('current_password');
-
-        $user->refresh();
-
-        $this->assertSame($originalEmail, $user->email);
-        $this->assertNull($user->pending_email);
-        $this->assertEquals($originalVerifiedAt, $user->email_verified_at);
-    }
-
-    #[Test]
     public function guests_cannot_update_profile(): void
     {
         $response = $this->patch('/profile', [
