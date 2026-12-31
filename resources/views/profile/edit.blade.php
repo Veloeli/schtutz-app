@@ -29,11 +29,6 @@
             </form>
 
         </div>
-    @else
-        <a href="{{ route('password.change') }}"
-           class="btn btn-primary">
-            Change Password
-        </a>
     @endif
 </div>
 
@@ -185,13 +180,19 @@
         </div>
     </div>
 
-    {{-- SAVE --}}
-    <div class="d-flex justify-content-between mt-4">
+    {{-- SAVE & CHANGE PASSWORD --}}
+    <div class="d-flex flex-wrap gap-2 align-items-end">
         <button type="submit" class="btn btn-primary">
-            Update
+            Save Changes
         </button>
-    </div>
 
+        @if (!$user->pending_email)
+            <a href="{{ route('password.change') }}"
+               class="btn btn-secondary">
+                Change Password
+            </a>
+        @endif
+    </div>
 </form>
 
 {{-- TWO-FACTOR AUTHENTICATION --}}
@@ -233,6 +234,14 @@
 
             <div class="mb-3">
                 {!! $user->twoFactorQrCodeSvg() !!}
+            </div>
+
+            <div class="mt-3">
+                <p>
+                    Can't scan the QR code? Copy the secret key 
+                    manually to your authenticator app: 
+                    {{ decrypt(auth()->user()->two_factor_secret) }}
+                </p>
             </div>
 
             <div class="d-flex flex-wrap gap-2 align-items-end">
