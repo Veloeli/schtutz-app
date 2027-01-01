@@ -323,6 +323,112 @@
     </div>
 </div>
 
+{{-- PASSKEYS --}}
+<div class="card mt-4 mb-4">
+    <div class="card-header">
+        Passkeys
+    </div>
+
+    <div class="card-body">
+
+        <p class="text-muted">
+            Sign in securely without a password using
+            Windows Hello, Face ID, or a password manager.
+        </p>
+
+        <div class="mb-3">
+            <label for="passkeyName" class="form-label">
+                Passkey Name
+            </label>
+
+            <input
+                type="text"
+                id="passkeyName"
+                class="form-control"
+                placeholder="e.g. My Laptop, My Phone, My Password Manager"
+                maxlength="100"
+            >
+        </div>
+
+        <button
+            type="button"
+            id="registerPasskeyButton"
+            class="btn btn-primary"
+        >
+            Add Passkey
+        </button>
+
+        <div
+            id="passkeyMessage"
+            class="mt-3"
+            role="status"
+            aria-live="polite"
+        ></div>
+
+        {{-- REGISTERED PASSKEYS --}}
+        <div class="mt-4">
+
+            <h6>Registered Passkeys</h6>
+
+            @if ($user->passkeys->isEmpty())
+
+                <p class="text-muted">
+                    No passkeys registered.
+                </p>
+
+            @else
+
+                <table class="table table-hover">
+                    <tbody>
+                        @foreach ($user->passkeys as $passkey)
+                            <tr>
+                                <td class="ps-0">
+                                    {{ $passkey->name }}
+
+                                    <div class="text-muted small">
+                                        Created:
+                                        {{ $passkey->created_at?->format('d.m.Y H:i') }}
+                                    </div>
+
+                                    <div class="text-muted small">
+                                        Last used:
+                                        {{ $passkey->last_used_at
+                                            ? $passkey->last_used_at->format('d.m.Y H:i')
+                                            : 'Never' }}
+                                    </div>
+                                </td>
+
+                                <td style="width: 1%; white-space: nowrap;">
+
+                                    <form
+                                        id="removePasskeyForm-{{ $passkey->id }}"
+                                        method="POST"
+                                        action="{{ route('passkey.destroy', $passkey) }}"
+                                    >
+                                        @csrf
+                                        @method('DELETE')
+
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm btn-secondary removePasskeyButton"
+                                            data-form-id="removePasskeyForm-{{ $passkey->id }}"
+                                        >
+                                            Remove
+                                        </button>
+                                    </form>
+
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+
+            @endif
+
+        </div>
+
+    </div>
+</div>
 
 {{-- PASSWORD CONFIRMATION MODAL --}}
 <div class="modal fade"
@@ -366,11 +472,19 @@
                                class="form-label">
                             Password
                         </label>
+                        
+                        <input
+                            type="text"
+                            name="username"
+                            value="{{ auth()->user()->email }}"
+                            autocomplete="username"
+                            hidden
+                        >
 
                         <input
                             type="password"
                             id="confirmationPassword"
-                            name="password"
+                            name="current_password"
                             class="form-control"
                             autocomplete="current-password"
                             required
@@ -399,7 +513,6 @@
         </div>
     </div>
 </div>
-
 
 {{-- DISABLE TWO-FACTOR AUTHENTICATION MODAL --}}
 <div class="modal fade"
@@ -475,7 +588,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const passwordModal =
         bootstrap.Modal.getOrCreateInstance(passwordModalElement);
-
+    
     const disableModal =
         bootstrap.Modal.getOrCreateInstance(disableModalElement);
 
@@ -507,6 +620,8 @@ document.addEventListener('DOMContentLoaded', function () {
         @json($user->email);
 
     let pendingForm = null;
+    let pendingAction = null;
+    let confirmedAction = null;
     let openingPasswordModal = false;
 
 
@@ -549,15 +664,22 @@ document.addEventListener('DOMContentLoaded', function () {
         password.focus();
     });
 
-
     // PASSWORD MODAL CLOSED
-    passwordModalElement.addEventListener('hidden.bs.modal', function () {
+    passwordModalElement.addEventListener('hidden.bs.modal', async function () {
 
         pendingForm = null;
+        pendingAction = null;
+
         password.value = '';
         error.classList.add('d-none');
         error.textContent = '';
 
+        if (confirmedAction) {
+            const action = confirmedAction;
+            confirmedAction = null;
+
+            await action();
+        }
     });
 
 
@@ -565,7 +687,7 @@ document.addEventListener('DOMContentLoaded', function () {
     confirmForm.addEventListener('submit', async function (event) {
         event.preventDefault();
 
-        if (!pendingForm ) {
+        if (!pendingForm && !pendingAction) {
             return;
         }
 
@@ -599,7 +721,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 throw new Error('Incorrect password.');
             }
 
-            pendingForm .submit();
+            if (pendingAction) {
+                confirmedAction = pendingAction;
+
+                pendingAction = null;
+                pendingForm = null;
+
+                passwordModal.hide();
+            } else {
+                pendingForm.submit();
+            }
 
         } catch (e) {
             error.textContent = e.message;
@@ -636,6 +767,66 @@ document.addEventListener('DOMContentLoaded', function () {
 
             passwordModal.show();
         });    
+
+    // REGISTER PASSKEY
+    document.getElementById('registerPasskeyButton')
+        ?.addEventListener('click', function () {
+
+            const nameInput = document.getElementById('passkeyName');
+            const message = document.getElementById('passkeyMessage');
+
+            const name = nameInput.value.trim();
+
+            message.textContent = '';
+            message.className = 'mt-3';
+
+            if (!name) {
+                message.textContent = 'Please enter a passkey name.';
+                message.classList.add('text-danger');
+                nameInput.focus();
+                return;
+            }
+
+            pendingForm = null;
+
+            pendingAction = async function () {
+
+                try {
+                    await window.Passkeys.register({ name });
+
+                    window.location.reload();
+
+                } catch (error) {
+
+                    console.error(error);
+
+                    message.textContent =
+                        error.message || 'Passkey registration failed.';
+
+                    message.classList.add('text-danger');
+                }
+            };
+
+            passwordModal.show();
+        });
+        
+    // REMOVE PASSKEY
+    document.querySelectorAll('.removePasskeyButton')
+        .forEach(button => {
+
+            button.addEventListener('click', function () {
+
+                const formId = this.dataset.formId;
+
+                pendingAction = null;
+
+                pendingForm = document.getElementById(formId);
+
+                passwordModal.show();
+
+            });
+
+        });        
 });
 
 </script>
