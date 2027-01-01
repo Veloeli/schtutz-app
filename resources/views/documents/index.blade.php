@@ -127,7 +127,7 @@
                                                     <div class="row align-items-center flex-nowrap">
 
                                                         <!-- LEFT COLUMN: quantity + name + category -->
-                                                        <div class="col">
+                                                        <div class="col text-break">
                                                             <div class="fw-bold">
                                                                 @if($item->quantity !== null)
                                                                     {{ formatQuantity($item->quantity) }} ×
