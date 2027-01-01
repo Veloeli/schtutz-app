@@ -127,7 +127,7 @@
                                                     <div class="row align-items-center">
 
                                                         <!-- LEFT COLUMN: quantity + name + category -->
-                                                        <div class="col-6">
+                                                        <div class="col">
                                                             <div class="fw-bold">
                                                                 @if($item->quantity !== null)
                                                                     {{ formatQuantity($item->quantity) }} ×
@@ -150,7 +150,7 @@
                                                         </div>
 
                                                         <!-- MIDDLE COLUMN: amount -->
-                                                        <div class="col-3 text-end">
+                                                        <div class="col-auto text-end">
                                                             @if($item->amount !== null)
                                                                 <span class="fw-bold">
                                                                     {{ number_format($item->amount, 2) }}
@@ -165,7 +165,7 @@
                                                         </div>
 
                                                         <!-- RIGHT COLUMN: actions -->
-                                                        <div class="col-3 text-end">
+                                                        <div class="col-auto text-end">
                                                             @can('update', $item)
                                                             <a href="{{ route('documents.items.edit', [$doc, $item]) }}"
                                                                id="edit-item-{{ $item->id }}"

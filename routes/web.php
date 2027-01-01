@@ -50,9 +50,9 @@ Route::middleware('auth', 'verified')->group(function () {
     // Securities
     Route::resource('securities', SecurityController::class);
     Route::resource('stock-splits', StockSplitController::class);
-    Route::resource('quotes', QuoteController::class);
     Route::get('/quotes/import', [QuoteController::class, 'showImportForm'])->name('quotes.import');
     Route::post('/quotes/import', [QuoteController::class, 'import'])->name('quotes.import.process');
+    Route::resource('quotes', QuoteController::class);
 
     Route::get('/balances', [BalanceController::class, 'index'])->name('balances.index');
 //    Route::post('/balances/set-root', [BalanceController::class, 'setRoot'])->name('balances.setRoot');
