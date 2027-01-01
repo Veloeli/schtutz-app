@@ -124,7 +124,7 @@
                                         <ul class="list-group mb-3">
                                             @foreach($doc->items as $item)
                                                 <li class="list-group-item">
-                                                    <div class="row align-items-center">
+                                                    <div class="row align-items-center flex-nowrap">
 
                                                         <!-- LEFT COLUMN: quantity + name + category -->
                                                         <div class="col">
