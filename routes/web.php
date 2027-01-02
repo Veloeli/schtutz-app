@@ -12,6 +12,7 @@ use App\Http\Controllers\StockSplitController;
 use App\Http\Controllers\QuoteController;
 use App\Http\Controllers\BalanceController;
 use App\Http\Controllers\CollectionController;
+use Illuminate\Http\Request;
 
 // Welcome page (public)
 Route::get('/', function () {
@@ -79,6 +80,29 @@ Route::middleware('auth', 'verified')->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile/email/pending', [ProfileController::class, 'cancelEmailChange'])->name('profile.email.cancel');
     Route::post('/profile/email/resend', [ProfileController::class, 'resendEmailChange'])->middleware('throttle:3,1')->name('profile.email.resend');
+    
+    Route::get('/user/passkeys/sync-details', function (Request $request) {
+        $user = $request->user();
+
+        $handle = $user->getPasskeyUserHandle();
+
+        return response()->json([
+            'rpId' => config('passkeys.relying_party_id'),
+
+            'userId' => rtrim(
+                strtr(
+                    base64_encode($handle),
+                    '+/',
+                    '-_'
+                ),
+                '='
+            ),
+
+            'name' => $user->getPasskeyUsername(),
+            'displayName' => $user->getPasskeyDisplayName(),
+        ]);
+    })->name('passkeys.sync-details');
+    
 });
 
 Route::get(

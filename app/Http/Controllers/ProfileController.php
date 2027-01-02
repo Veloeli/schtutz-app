@@ -190,6 +190,9 @@ class ProfileController extends Controller
             $user->pending_email_token = null;
 
             $user->save();
+            
+            // Raise the flag for passkey change
+            session()->put('passkey_sync_pending', true);
 
             return Redirect::route('profile.edit')
                 ->with('status', 'email-changed');

@@ -156,6 +156,15 @@
 
     </div>
 
+    {{-- PASSKEY METADATA SYNCHRONIZATION --}}
+    @auth
+        @if(session()->pull('passkey_sync_pending', false))
+            <script>
+                window.schtutzPasskeySyncPending = true;
+            </script>
+        @endif
+    @endauth
+
     @vite(['resources/js/app.js'])
     @yield('scripts')
 

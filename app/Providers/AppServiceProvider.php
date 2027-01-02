@@ -60,6 +60,11 @@ class AppServiceProvider extends ServiceProvider
             }
         });
         
+        Event::listen(
+            Login::class,
+            MarkPasskeySyncAfterLogin::class
+        );
+        
     }
 
     protected $policies = [
