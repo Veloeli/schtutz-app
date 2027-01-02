@@ -5,8 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Quote;
 use App\Models\Security;
 use Illuminate\Http\Request;
-use App\Http\Requests\StoreQuoteRequest;
-use App\Http\Requests\UpdateQuoteRequest;
 
 class QuoteController extends Controller
 {
@@ -33,81 +31,121 @@ class QuoteController extends Controller
     public function showImportForm()
     {
         $securities = Security::orderBy('name')->get();
+
         return view('quotes.import', compact('securities'));
     }
 
     public function import(Request $request)
     {
-        if (!$request->security_id && !$request->fixed_date) {
-            return back()->withErrors([
-                'raw' => 'Please preselect either a security or a date before importing.'
-            ]);
+        // Require either a security or a fixed date.
+        if (!$request->filled('security_id') && !$request->filled('fixed_date')) {
+            return back()
+                ->withErrors([
+                    'selection' => 'Please select a security or a fixed date before importing.',
+                ])
+                ->withInput();
         }
-        $request->validate([
+
+        $validated = $request->validate([
             'raw' => 'required|string',
             'security_id' => 'nullable|exists:securities,id',
             'fixed_date' => 'nullable|date',
+            'import_locale' => 'required|in:de_CH,fr_CH,it_CH,de_DE,fr_FR,it_IT,en_GB,en_US',
+        ], [
+            'raw.required' => 'Please paste the spreadsheet data you want to import.',
         ]);
 
-        $lines = preg_split('/\r\n|\r|\n/', trim($request->raw));
+        // Save the selected locale to the user profile.
+        $user = $request->user();
+
+        $user->import_locale = $validated['import_locale'];
+        $user->save();
+
+        // Create the locale-specific number parser.
+        $formatter = new \NumberFormatter(
+            $validated['import_locale'],
+            \NumberFormatter::DECIMAL
+        );
+
+        $lines = preg_split('/\r\n|\r|\n/', trim($validated['raw']));
 
         $imported = [];
+        $skippedRows = [];
 
-        foreach ($lines as $line) {
-            // Split by tab or semicolon or comma
-            $cols = preg_split('/[\t;,]+/', trim($line));
+        foreach ($lines as $index => $line) {
+
+            $rowNumber = $index + 1;
+
+            // Split columns by tabs, preserving decimal commas.
+            $cols = array_map(
+                'trim',
+                explode("\t", trim($line))
+            );
 
             if (count($cols) < 2) {
-                continue; // skip invalid rows
+                $skippedRows[] = "Row {$rowNumber}: Not enough columns.";
+                continue;
             }
 
-            $first = trim($cols[0]);
-            $last  = trim($cols[count($cols) - 1]);
+            $first = $cols[0];
+            $last = $cols[count($cols) - 1];
 
-            // Determine security_id
-            if ($request->security_id) {
-                $securityId = $request->security_id;
+            // Determine security and date.
+            if ($request->filled('security_id')) {
+
+                // First column contains a date.
+                $securityId = $validated['security_id'];
                 $date = parseDateSmart($first);
-            } elseif ($request->fixed_date) {
-                $date = $request->fixed_date;
 
-                // Try to find security by ticker/isin/identifier
+                if (!$date) {
+                    $skippedRows[] = "Row {$rowNumber}: Invalid date '{$first}'.";
+                    continue;
+                }
+
+            } elseif ($request->filled('fixed_date')) {
+
+                // First column contains a security identifier.
+                $date = $validated['fixed_date'];
+
                 $security = Security::where('ticker', $first)
                     ->orWhere('isin', $first)
                     ->orWhere('identifier', $first)
                     ->first();
 
                 if (!$security) {
-                    continue; // skip unknown security
+                    $skippedRows[] = "Row {$rowNumber}: Unknown security '{$first}'.";
+                    continue;
                 }
 
                 $securityId = $security->id;
+
             } else {
-                // No preselection → try to auto-detect
-                $security = Security::where('ticker', $first)
-                    ->orWhere('isin', $first)
-                    ->orWhere('identifier', $first)
-                    ->first();
-
-                if ($security) {
-                    $securityId = $security->id;
-                    $date = null; // must be provided in another column or preselected
-                } else {
-                    // Assume first column is date
-                    $securityId = null;
-                    $date = $first;
-                }
-            }
-
-            // Parse price
-            $price = floatval(str_replace(',', '.', $last));
-
-            // Skip if missing required fields
-            if (!$securityId || !$date) {
+                $skippedRows[] = "Row {$rowNumber}: Missing security or date.";
                 continue;
             }
 
-            // Create or update quote
+            // Parse the price using the selected locale.
+            $priceText = trim($last);
+
+            if (!mb_check_encoding($priceText, 'UTF-8')) {
+                $skippedRows[] = "Row {$rowNumber}: Invalid character encoding.";
+                continue;
+            }
+
+            $position = 0;
+
+            $price = $formatter->parse(
+                $priceText,
+                \NumberFormatter::TYPE_DOUBLE,
+                $position
+            );
+
+            if ($price === false || $position !== strlen($priceText)) {
+                $skippedRows[] = "Row {$rowNumber}: Invalid price '{$priceText}'.";
+                continue;
+            }
+
+            // Create or update the quote.
             $quote = Quote::updateOrCreate(
                 [
                     'security_id' => $securityId,
@@ -121,6 +159,64 @@ class QuoteController extends Controller
             $imported[] = $quote;
         }
 
-        return back()->with('success', count($imported) . ' quotes imported.');
+        $count = count($imported);
+        $skipped = count($skippedRows);
+
+        // All rows imported successfully.
+        if ($skipped === 0) {
+            return back()->with(
+                'success',
+                "{$count} quotes imported."
+            );
+        }
+
+        // Some or all rows failed.
+        $messages = [
+            "{$count} quotes imported. {$skipped} rows failed.",
+            ...$skippedRows,
+        ];
+
+        return back()
+            ->withErrors([
+                'raw' => $messages,
+            ])
+            ->withInput();
     }
+    
+    public function destroyFiltered(Request $request)
+    {
+        $validated = $request->validate([
+            'security_id' => 'nullable|exists:securities,id',
+            'from_date' => 'nullable|date',
+            'to_date' => 'nullable|date|after_or_equal:from_date',
+        ]);
+
+        // Prevent accidentally deleting all quotes.
+        if (
+            empty($validated['security_id']) &&
+            empty($validated['from_date']) &&
+            empty($validated['to_date'])
+        ) {
+            return back()->withErrors([
+                'filters' => 'Please select at least one filter before deleting quotes.',
+            ]);
+        }
+
+        $query = Quote::query()
+            ->when($validated['security_id'] ?? null, fn($q, $securityId) =>
+                $q->where('security_id', $securityId)
+            )
+            ->when($validated['from_date'] ?? null, fn($q, $fromDate) =>
+                $q->whereDate('quote_date', '>=', $fromDate)
+            )
+            ->when($validated['to_date'] ?? null, fn($q, $toDate) =>
+                $q->whereDate('quote_date', '<=', $toDate)
+            );
+
+        $count = $query->delete();
+
+        return redirect()
+            ->route('quotes.index')
+            ->with('success', "{$count} quotes deleted.");
+    }    
 }

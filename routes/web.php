@@ -52,6 +52,7 @@ Route::middleware('auth', 'verified')->group(function () {
     Route::resource('stock-splits', StockSplitController::class);
     Route::get('/quotes/import', [QuoteController::class, 'showImportForm'])->name('quotes.import');
     Route::post('/quotes/import', [QuoteController::class, 'import'])->name('quotes.import.process');
+    Route::delete('/quotes/filtered', [QuoteController::class, 'destroyFiltered'])->name('quotes.destroy-filtered');
     Route::resource('quotes', QuoteController::class);
 
     Route::get('/balances', [BalanceController::class, 'index'])->name('balances.index');

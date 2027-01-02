@@ -12,6 +12,14 @@
         </a>
     </div>
 
+    @php
+        $hasFilters = request()->filled('security_id')
+            || request()->filled('from_date')
+            || request()->filled('to_date');
+
+        $canDelete = $hasFilters && $quotes->total() > 0;
+    @endphp
+
     {{-- Filters --}}
     <form method="GET" action="{{ route('quotes.index') }}" class="card mb-4">
         <div class="card-body">
@@ -47,14 +55,47 @@
                            class="form-control">
                 </div>
 
-                {{-- Submit --}}
-                <div class="col-12 col-md-2 d-grid">
+                {{-- Filter and Actions --}}
+                <div class="col-12 col-md-2">
                     <label class="form-label d-none d-md-block">&nbsp;</label>
-                    <button class="btn btn-primary">
-                        Filter
-                    </button>
-                </div>
 
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary flex-grow-1">
+                            Filter
+                        </button>
+
+                        <div class="dropdown">
+                            <button
+                                type="button"
+                                class="btn btn-outline-secondary"
+                                data-bs-toggle="dropdown"
+                                aria-expanded="false"
+                                aria-label="Filter actions"
+                                title="Filter actions"
+                            >
+                                <i class="bi bi-three-dots-vertical"></i>
+                            </button>
+
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li>
+                                    <button
+                                        type="button"
+                                        class="dropdown-item text-danger"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#deleteFilteredQuotesModal"
+                                        @disabled(!$canDelete)
+                                    >
+                                        @if($hasFilters)
+                                            Delete {{ $quotes->total() }} filtered quotes...
+                                        @else
+                                            Delete filtered quotes... (disabled)
+                                        @endif
+                                    </button>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </form>
@@ -96,9 +137,86 @@
             </table>
         </div>
 
-        <div class="pagination-sm >
+        <div class="pagination-sm">
             {{ $quotes->appends(request()->query())->onEachSide(0)->links('pagination::bootstrap-5') }}
         </div>
     @endif
+</div>
+
+{{-- DELETE FILTERED QUOTES MODAL --}}
+<div class="modal fade"
+     id="deleteFilteredQuotesModal"
+     tabindex="-1"
+     aria-labelledby="deleteFilteredQuotesModalLabel"
+     aria-hidden="true">
+
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content bg-dark text-white">
+
+            <div class="modal-header">
+                <h5 class="modal-title"
+                    id="deleteFilteredQuotesModalLabel">
+                    Delete Filtered Quotes
+                </h5>
+
+                <button type="button"
+                        class="btn-close btn-close-white"
+                        data-bs-dismiss="modal"
+                        aria-label="Close">
+                </button>
+            </div>
+
+            <div class="modal-body">
+
+                <p>
+                    Are you sure you want to delete
+                    <strong>{{ $quotes->total() }}</strong>
+                    filtered quotes?
+                </p>
+
+                <p class="text-warning mb-0">
+                    This will delete all quotes matching
+                    the current filters, including quotes
+                    on other pages.
+                    This action cannot be undone.
+                </p>
+
+            </div>
+
+            <div class="modal-footer">
+
+                <button type="button"
+                        class="btn btn-secondary"
+                        data-bs-dismiss="modal">
+                    Cancel
+                </button>
+
+                <form method="POST"
+                      action="{{ route('quotes.destroy-filtered') }}">
+                    @csrf
+                    @method('DELETE')
+
+                    <input type="hidden"
+                           name="security_id"
+                           value="{{ request('security_id') }}">
+
+                    <input type="hidden"
+                           name="from_date"
+                           value="{{ request('from_date') }}">
+
+                    <input type="hidden"
+                           name="to_date"
+                           value="{{ request('to_date') }}">
+
+                    <button type="submit"
+                            class="btn btn-danger">
+                        Delete {{ $quotes->total() }} Quotes
+                    </button>
+                </form>
+
+            </div>
+
+        </div>
+    </div>
 </div>
 @endsection
